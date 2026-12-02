@@ -74,24 +74,42 @@ def require_token(authorization: str = Header(default="")) -> None:
 # --------------------------------------------------------------------------- garmin client
 _client: Garmin | None = None
 _client_lock = threading.Lock()
+# After a failed login, wait before trying again: every dashboard request (and the 10-minute polling)
+# would otherwise retry the login, and repeated attempts get the account rate limited by Garmin.
+LOGIN_COOLDOWN_S = int(os.getenv("GARMIN_LOGIN_COOLDOWN_S", "120"))
+_login_failure: tuple[float, int, str] | None = None
+TOKENS_HINT = (
+    "Token Garmin scaduti o rifiutati: sul tuo computer esegui `python login.py --print` nella cartella backend "
+    "e incolla il risultato nella variabile GARMIN_TOKENS su Render (oppure imposta GARMIN_EMAIL e GARMIN_PASSWORD "
+    "per il rinnovo automatico, se non usi la verifica in due passaggi)."
+)
 
 
 def garmin() -> Garmin:
-    global _client
+    global _client, _login_failure
     with _client_lock:
         if _client is None:
+            if _login_failure and time.monotonic() - _login_failure[0] < LOGIN_COOLDOWN_S:
+                raise HTTPException(_login_failure[1], _login_failure[2])
             try:
                 # garminconnect >= 0.3 loads saved tokens (path or inline JSON), falls back to
                 # email/password if they are missing/invalid, and re-saves tokens when given a path.
+                # Inline JSON (Render) cannot be re-saved: refreshed tokens live only in this process.
                 g = Garmin(GARMIN_EMAIL, GARMIN_PASSWORD)
                 g.login(GARMIN_TOKENS)
                 _client = g
+                _login_failure = None
             except GarminConnectTooManyRequestsError:
-                raise HTTPException(429, "Garmin sta limitando i login (429). Riprova più tardi.")
+                _login_failure = (time.monotonic(), 429, "Garmin sta limitando i login (429). Riprova tra qualche minuto.")
+                raise HTTPException(429, _login_failure[2])
             except GarminConnectAuthenticationError as e:
-                raise HTTPException(502, f"Login Garmin fallito: {e}")
+                log.warning("Garmin login rejected: %s", e)
+                _login_failure = (time.monotonic(), 502, f"Login Garmin fallito ({e}). {TOKENS_HINT}")
+                raise HTTPException(502, _login_failure[2])
             except Exception as e:
-                raise HTTPException(502, f"Garmin non raggiungibile: {e}")
+                log.warning("Garmin login failed: %s", e)
+                _login_failure = (time.monotonic(), 502, f"Garmin non raggiungibile ({e}): errore temporaneo, riprova tra un paio di minuti.")
+                raise HTTPException(502, _login_failure[2])
         return _client
 
 

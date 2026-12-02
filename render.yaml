@@ -15,5 +15,10 @@ services:
         generateValue: true
       - key: GARMIN_TOKENS
         sync: false
+      # optional: lets the server log in again by itself when the saved tokens expire (not with two-step verification)
+      - key: GARMIN_EMAIL
+        sync: false
+      - key: GARMIN_PASSWORD
+        sync: false
       - key: ALLOWED_ORIGINS
         sync: false
