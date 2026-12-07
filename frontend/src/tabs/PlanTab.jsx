@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, CalendarCheck, ChevronDown, Gauge, ListChecks, Medal, Target } from 'lucide-react';
 import { Card, Kpi, TONE } from '../components/ui';
-import { BASELINES, RACE_DATE, RACE_TIPS, RULES } from '../lib/plan';
+import { BASELINES, raceTips, RACE_DATE, resolveText, RULES } from '../lib/plan';
 import { PACE_TABLE, PASSAGES, RACE_GOALS, TYPE_COLORS, TYPE_LABELS, ZONE_COLORS } from '../lib/planData';
 import { fmt, fmtDay, fmtDuration, fmtPace, fmtWeekday } from '../lib/util';
 
@@ -69,10 +69,10 @@ function Session({ s, compact }) {
 function Overview({ a }) {
   const p = a.plan;
   return (
-    <Card title={`Piano Sub-2:00 · Mezza maratona ${raceDay}`} subtitle="22 settimane · 1 uscita chiave a settimana + 1 facoltativa a settimane alterne · corse Garmin abbinate automaticamente" icon={Target} insightKey="planOverview" info="planOverview" className="lg:col-span-3">
+    <Card title={`Piano mezza maratona · ${raceDay}`} subtitle="22 settimane · 1 uscita chiave a settimana + 1 facoltativa a settimane alterne · si parte dall’obiettivo C e si sale ai controlli" icon={Target} insightKey="planOverview" info="planOverview" className="lg:col-span-3">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <Kpi label="Settimana" value={`${p.weekNo}/${p.totalWeeks}`} sub={p.current.phaseTitle} />
-        <Kpi label="Obiettivo attuale" value={p.goal} sub={`${RACE_GOALS.find((g) => g.label.startsWith(p.goal))?.time} · ${p.goalPace}/km Garmin`} tone={p.goal === 'A' ? 'good' : p.goal === 'B' ? 'warn' : 'bad'} big />
+        <Kpi label="Obiettivo attuale" value={p.goal} sub={`${RACE_GOALS.find((g) => g.label.startsWith(p.goal))?.time} · ${p.goalPace}/km Garmin`} tone={p.goal === 'A' ? 'good' : p.goal === 'B' ? 'info' : undefined} big />
         <Kpi label="Aderenza chiavi" value={fmt(p.adherence)} unit="%" tone={(p.adherence ?? 100) >= 85 ? 'good' : (p.adherence ?? 100) >= 60 ? 'warn' : 'bad'} />
         <Kpi label="Chiavi fatte" value={`${p.keyDone}/${p.keyDue}`} sub={p.keyPartial ? `${p.keyPartial} parziali` : undefined} />
         <Kpi label="Chiavi saltate" value={p.keyMissed} tone={p.keyMissed ? 'warn' : undefined} sub={p.consecutiveMissed ? `${p.consecutiveMissed} di fila` : undefined} />
@@ -130,7 +130,7 @@ function ThisWeek({ a }) {
 
 function Gates({ a }) {
   return (
-    <Card title="Controlli A / B / C" subtitle="Valutati automaticamente dai lap" icon={Gauge} insightKey="planGates">
+    <Card title="Controlli" subtitle="Valutati dai lap: fanno salire o scendere l’obiettivo" icon={Gauge} insightKey="planGates">
       <div className="space-y-2.5">
         {a.plan.gates.map((g) => (
           <div key={g.runId} className="rounded-lg border border-edge bg-void/50 p-3">
@@ -140,7 +140,9 @@ function Gates({ a }) {
             </div>
             <div className="mt-1 text-[11px] text-gray-400">{g.detail}</div>
             <div className="mt-1.5 grid grid-cols-3 gap-1 text-[10px]">
-              <span className="text-emerald">A · {g.a}</span><span className="text-amber">B · {g.b}</span><span className="text-crimson">C · {g.c}</span>
+              {g.kind === 'abs'
+                ? <><span className="text-emerald">A · {g.a}</span><span className="text-amber">B · {g.b}</span><span className="text-crimson">C · {g.c}</span></>
+                : <><span className="text-emerald">↑ sali · {g.a}</span><span className="text-amber">= resta · {g.b}</span><span className="text-crimson">↓ scendi · {g.c}</span></>}
             </div>
           </div>
         ))}
@@ -188,7 +190,7 @@ function Race({ a }) {
         </tbody>
       </table>
       <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-gray-400">
-        {RACE_TIPS.map((t) => <li key={t}>• {t}</li>)}
+        {raceTips(a.plan.goal).map((t) => <li key={t}>• {t}</li>)}
       </ul>
       <div className="mt-3 border-t border-edge pt-2 text-[11px] text-gray-500">
         <div className="mb-1 text-[10px] uppercase tracking-[0.16em]">Altre distanze (stima oggi)</div>
@@ -199,7 +201,7 @@ function Race({ a }) {
   );
 }
 
-function PacesRules() {
+function PacesRules({ a }) {
   return (
     <Card title="Ritmi e regole del piano" subtitle="Ritmi da leggere sul Garmin · le zone FC sono nella card 80/20" icon={ListChecks} info="planZones">
       <table className="w-full text-xs">
@@ -207,7 +209,7 @@ function PacesRules() {
           {PACE_TABLE.map((r) => (
             <tr key={r.t} className="border-t border-edge">
               <td className="py-1.5 text-gray-300">{r.t}</td>
-              <td className="num font-semibold text-gray-100">{r.pace}</td>
+              <td className="num font-semibold text-gray-100">{resolveText(r.pace, a.plan.goal)}</td>
               <td className="num text-gray-500">{r.hr}</td>
             </tr>
           ))}
@@ -263,7 +265,7 @@ export function PlanSection({ a }) {
       <div className="flex items-center gap-3 pt-4 lg:col-span-3">
         <Target size={16} className="text-cyan" />
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-200">Preparazione mezza maratona</h2>
-        <span className="text-xs text-gray-500">piano sub-2:00 · gara il {raceDay}</span>
+        <span className="text-xs text-gray-500">obiettivo attuale {a.plan.goal} ({a.plan.goalTime}) · gara il {raceDay}</span>
         <div className="h-px flex-1 bg-edge" />
       </div>
       <Overview a={a} />
@@ -272,7 +274,7 @@ export function PlanSection({ a }) {
       <FullPlan a={a} />
       <div className="min-w-0 space-y-5">
         <Race a={a} />
-        <PacesRules />
+        <PacesRules a={a} />
       </div>
     </>
   );

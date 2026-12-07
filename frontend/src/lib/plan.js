@@ -7,38 +7,74 @@ export { PLAN_START, RACE_DATE };
 
 export const RULES = [
   { title: '1 uscita chiave a settimana', text: 'Il lungo. La seconda uscita, una qualità breve, è facoltativa e capita a settimane alterne: circa 6 uscite al mese. Saltarla non compromette il piano.' },
-  { title: 'Se salti un’uscita chiave', text: 'Ripeti la settimana. Se ne salti due di fila, rivedi l’obiettivo (B o C).' },
+  { title: 'Obiettivi A 1:50 · B 1:54 · C 1:59', text: 'Si parte dalla C: i blocchi a ritmo gara, la soglia e le ripetute usano i ritmi dell’obiettivo attuale. Ai controlli delle settimane 9, 15 e 18 sali di un livello se reggi il blocco con FC ≤ 175 e sforzo ≤ 7/10, resti se la FC è 176–178, scendi se supera 178. Il test 10 km della settimana 13 fissa l’obiettivo direttamente.' },
+  { title: 'Se salti un’uscita chiave', text: 'Puoi recuperarla fino al mercoledì successivo, altrimenti ripeti la settimana. Se ne salti due di fila, scendi di un obiettivo.' },
   { title: 'Il lavoro che conta è dentro i lunghi', text: 'Blocchi a ritmo gara da 4 → 6 → 8 → 10 → 12 km: allenano la resistenza che ti è mancata nella mezza (calo ai km 17–20).' },
   { title: 'Pesi', text: 'Li gestisci tu. Unico vincolo di calendario: niente gambe pesanti nelle 48 ore prima delle uscite chiave.' },
   { title: 'Gel', text: 'Ai minuti 30, 60 e 90 già dai lunghi della settimana 6, sempre lo stesso prodotto della gara.' },
   { title: 'Freddo o ghiaccio', text: 'Sposta l’uscita di un giorno o usa il tapis roulant. Con il freddo il sensore ottico peggiora: fidati della sensazione.' },
   { title: 'Dolore', text: 'Oltre 3/10 o che cambia l’appoggio: salta la corsa. Se dura 7 giorni, vai da un fisioterapista.' },
   { title: 'FC a riposo', text: 'Se resta +5 bpm sopra la tua baseline per 3 giorni, alleggerisci.' },
+  { title: 'Cadenza', text: 'Oggi corri a circa 157 passi al minuto: nei blocchi e negli allunghi prova passi più corti e rapidi (165+), costa meno alle gambe nei km finali.' },
 ];
 
-export const RACE_TIPS = [
-  'Km 1–5 a 5:41/km. Mai più veloce: la FC salirà subito per l’adrenalina, ignorala.',
-  'Km 6–16 a 5:36/km, sforzo 6–7 su 10. FC di controllo ≤ 178: se tocchi 180 prima del km 10 hai già pagato troppo.',
+const RACE_TIPS = [
+  'Km 1–5 a {RP+5}/km. Mai più veloce: la FC salirà subito per l’adrenalina, ignorala.',
+  'Km 6–16 a {RP}/km, sforzo 6–7 su 10. FC di controllo ≤ 178: se tocchi 180 prima del km 10 hai già pagato troppo.',
   'Km 17–21,1: tieni il ritmo. Se le gambe rispondono accelera dal km 19, volata solo nell’ultimo km.',
-  'Nessun km sotto 5:31 prima del km 16. Gel ai minuti 30, 60 e 90.',
+  'Nessun km sotto {RP-5} prima del km 16. Gel ai minuti 30, 60 e 90.',
 ];
+/** Race strategy at the pace of the given goal. */
+export const raceTips = (goal) => RACE_TIPS.map((t) => resolveText(t, goal));
 
 export const BASELINES = [
   { date: '2026-10-25', label: 'Mezza di partenza', km: 21.1, time: 2 * 3600 + 12 * 60 + 2, hr: 177, note: 'Calo ai km 17–20 (+17 s/km a FC invariata), gel solo a ~km 7 e ~km 15.' },
   { date: '2026-11-01', label: '10 km a tutta', km: 10.01, time: 53 * 60 + 27, hr: 174, note: 'Split negativo 27:27 / 26:00: equivale a una mezza in 1:58:27 (VDOT ≈ 37).' },
 ];
 
-const GOAL_PACE = Object.fromEntries(RACE_GOALS.map((g) => [g.label[0], g.garmin])); // { A: '5:36', B: '5:48', C: '6:07' }
-export const goalPace = (g) => GOAL_PACE[g] ?? GOAL_PACE.A;
-
 const paceSec = (s) => {
   const m = String(s ?? '').match(/(\d+):(\d\d)/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
-export const PLAN_WEEKS = TRAINING_PLAN.flatMap((p) =>
+// --------------------------------------------------------------------- goals and goal-dependent paces
+const GOALS = Object.fromEntries(RACE_GOALS.map((g) => [g.label[0], g]));
+/** Levels from the easiest: the plan starts at C, checkpoints move one level up or down. */
+export const LEVELS = ['C', 'B', 'A'];
+export const START_GOAL = 'C';
+export const goalPace = (g) => (GOALS[g] ?? GOALS[START_GOAL]).garmin;
+export const goalTime = (g) => (GOALS[g] ?? GOALS[START_GOAL]).time;
+const stepGoal = (g, d) => LEVELS[Math.max(0, Math.min(LEVELS.length - 1, LEVELS.indexOf(g) + d))];
+
+/**
+ * Paces (s/km, as read on the Garmin) for a goal. RP = race pace; T = threshold, 8 s faster (5:28 at C, the pace
+ * you already hold at HR 172-180); I = 800-1000 m repeats, 38 s faster; K10 = equivalent 10 km (week-13 test).
+ */
+export function pacesFor(goal) {
+  const g = GOALS[goal] ?? GOALS[START_GOAL];
+  const rp = paceSec(g.garmin);
+  return { goal, RP: rp, T: rp - 8, I: rp - 38, K10: paceSec(g.tenK), GOAL: g.time };
+}
+/** Replace {RP}, {T+2}, {I-3}, {K10}, {GOAL} in the plan text with the paces of `goal`. */
+export function resolveText(text, goal) {
+  if (typeof text !== 'string') return text;
+  const p = pacesFor(goal);
+  return text.replace(/\{(RP|T|I|K10)([+-]\d+)?\}/g, (_, k, d) => mmss(p[k] + Number(d ?? 0))).replace(/\{GOAL\}/g, p.GOAL);
+}
+const resolveSession = (s, goal) => ({
+  ...s,
+  title: resolveText(s.title, goal), desc: resolveText(s.desc, goal), pace: resolveText(s.pace, goal), hr: resolveText(s.hr, goal), why: resolveText(s.why, goal),
+  zones: s.zones?.map((z) => ({ ...z, what: resolveText(z.what, goal) })),
+  goal,
+});
+
+const RAW_WEEKS = TRAINING_PLAN.flatMap((p) =>
   p.weeks.map((w) => ({ ...w, phase: p.phase, phaseTitle: p.phaseTitle, start: addDays(PLAN_START, (w.week - 1) * 7), end: addDays(PLAN_START, (w.week - 1) * 7 + 6) })),
 );
+export const planWeeksFor = (goal) => RAW_WEEKS.map((w) => ({ ...w, runs: w.runs.map((s) => resolveSession(s, goal)) }));
+/** The plan at the starting goal (used by the demo generator). */
+export const PLAN_WEEKS = planWeeksFor(START_GOAL);
 
 // --------------------------------------------------------------------- parsing the plan text
 export function parseBlock(session) {
@@ -182,11 +218,21 @@ const fmtP = (sec) => (isNum(sec) ? `${Math.floor(sec / 60)}:${String(Math.round
 /** A missed key session can still be recovered in the first days of the following week (Mon–Wed). */
 export const RECOVERY_DAYS = 3;
 
+/**
+ * Weeks in order: each uses the paces of the goal valid at that time; checkpoints move the goal one level
+ * (the 10 km test sets it directly) and two missed key sessions in a row move it one level down.
+ * Returns { weeks, gates, goal, history }.
+ */
 export function matchPlan(activities, today) {
   const runs = activities.filter((a) => a.kind === 'run' && a.date >= PLAN_START);
   const used = new Set();
-  // weeks are processed in order, so a run in the recovery window goes to last week's missed key session first
-  return PLAN_WEEKS.map((w) => {
+  let goal = START_GOAL;
+  let missedRow = 0;
+  const weeks = [];
+  const gates = [];
+  const history = [];
+  for (const raw of RAW_WEEKS) {
+    const w = { ...raw, runs: raw.runs.map((s) => resolveSession(s, goal)) };
     const weekState = w.end < today ? 'past' : w.start <= today ? 'current' : 'future';
     const weekRuns = runs.filter((a) => a.date >= w.start && a.date <= w.end);
     const pairs = [];
@@ -223,8 +269,31 @@ export function matchPlan(activities, today) {
       const recoverable = state === 'missed' && today <= recoverUntil;
       return { ...s, block, state, recoverable, recoverUntil, match: m ? { run: m.a, score: round(m.score, 2), late: Boolean(m.late) } : null, compliance: m ? compliance(s, m.a, block) : null };
     });
-    return { ...w, weekState, sessions, extra: weekRuns.filter((a) => !used.has(a.id)) };
-  });
+    const week = { ...w, goal, weekState, sessions, extra: weekRuns.filter((a) => !used.has(a.id)) };
+    weeks.push(week);
+
+    // checkpoints of this week
+    GATE_DEFS.forEach((def, i) => {
+      const s = sessions.find((x) => x.id === def.runId);
+      if (!s) return;
+      const g = evaluateGate(def, GATES[i], s, week, goal);
+      gates.push(g);
+      if (g.newGoal && g.newGoal !== goal) history.push({ week: w.week, from: goal, to: g.newGoal, why: `controllo ${g.when}` });
+      if (g.newGoal) goal = g.newGoal;
+    });
+    // two key sessions missed in a row: one level down
+    const key = sessions.find((x) => !x.optional);
+    if (weekState === 'past' && key && !key.recoverable) {
+      missedRow = key.state === 'missed' ? missedRow + 1 : 0;
+      if (missedRow === 2) {
+        const down = stepGoal(goal, -1);
+        if (down !== goal) history.push({ week: w.week, from: goal, to: down, why: '2 uscite chiave saltate di fila' });
+        goal = down;
+        missedRow = 0;
+      }
+    }
+  }
+  return { weeks, gates, goal, history };
 }
 
 // --------------------------------------------------------------------- checkpoints
@@ -234,26 +303,34 @@ const GATE_DEFS = [
   { runId: 'w15r2', kind: 'hr', blockKm: 10, lastKm: 3 },
   { runId: 'w18r2', kind: 'hr', blockKm: 12, lastKm: 3 },
 ];
+const TEST_A = 49 * 60 + 30;
+const TEST_B = 51 * 60 + 30;
 
-function evaluateGates(weeks) {
-  const sessions = weeks.flatMap((w) => w.sessions.map((s) => ({ ...s, week: w.week, weekState: w.weekState })));
-  return GATE_DEFS.map((g, i) => {
-    const s = sessions.find((x) => x.id === g.runId);
-    const base = { ...GATES[i], week: s?.week, runId: g.runId, state: s?.state, grade: null, detail: null };
-    const run = s?.match?.run;
-    if (!run) return { ...base, detail: s?.weekState === 'past' ? 'Controllo non eseguito' : 'In programma' };
-    if (g.kind === 'time10k') {
-      const b = findBlock(run.laps, 10, { lastKm: 2 });
-      if (!b) return { ...base, detail: 'Servono i lap da 1 km per misurare i 10 km' };
-      const t = (b.time / b.dist) * 10000;
-      return { ...base, grade: t <= 53 * 60 ? 'A' : t <= 54 * 60 + 30 ? 'B' : 'C', detail: `10 km in ${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`, value: t };
-    }
-    const b = findBlock(run.laps, g.blockKm, { lastKm: g.lastKm });
-    if (!b || !isNum(b.hrLast)) return { ...base, detail: 'Lap o FC non disponibili per valutare il blocco' };
-    const rpe = run.rpe;
-    const grade = b.hrLast > 178 || (rpe ?? 0) >= 9 ? 'C' : b.hrLast >= 176 || (rpe ?? 0) >= 8 ? 'B' : 'A';
-    return { ...base, grade, detail: `Blocco ${b.km} km a ${fmtP(b.pace)}/km · FC ultimi ${g.lastKm} km ${b.hrLast}${isNum(rpe) ? ` · sforzo ${rpe}/10` : ' · sforzo non registrato'}` };
-  });
+/** HR checkpoints: block at the current goal's pace → up / stay / down one level. 10 km test: sets the goal directly. */
+function evaluateGate(def, info, s, week, goal) {
+  const base = { ...info, week: week.week, runId: def.runId, state: s.state, goalBefore: goal, grade: null, newGoal: null, detail: null };
+  const run = s.match?.run;
+  if (!run) return { ...base, detail: week.weekState === 'past' ? `Controllo non eseguito: l’obiettivo resta ${goal}` : 'In programma' };
+  if (def.kind === 'time10k') {
+    const b = findBlock(run.laps, 10, { lastKm: 2 });
+    if (!b) return { ...base, detail: 'Servono i lap da 1 km per misurare i 10 km' };
+    const t = (b.time / b.dist) * 10000;
+    const grade = t <= TEST_A ? 'A' : t <= TEST_B ? 'B' : 'C';
+    return { ...base, grade, newGoal: grade, value: t, detail: `10 km in ${mmss(t)} → obiettivo ${grade}` };
+  }
+  const target = pacesFor(goal).RP;
+  const b = findBlock(run.laps, def.blockKm, { lastKm: def.lastKm });
+  if (!b || !isNum(b.hrLast)) return { ...base, detail: 'Lap o FC non disponibili per valutare il blocco' };
+  const rpe = run.rpe;
+  const hard = b.hrLast > 178 || (rpe ?? 0) >= 9;
+  const ok = b.hrLast >= 176 || (rpe ?? 0) >= 8;
+  const onPace = b.pace <= target + 5; // a block slower than the goal pace cannot promote
+  const dir = hard ? -1 : ok || !onPace ? 0 : 1;
+  const newGoal = stepGoal(goal, dir);
+  return {
+    ...base, grade: newGoal, newGoal,
+    detail: `Blocco ${b.km} km a ${mmss(b.pace)}/km (ritmo obiettivo ${goal}: ${mmss(target)}) · FC ultimi ${def.lastKm} km ${b.hrLast}${isNum(rpe) ? ` · sforzo ${rpe}/10` : ' · sforzo non registrato'} → ${dir > 0 ? 'sali a' : dir < 0 ? 'scendi a' : 'resti su'} ${newGoal}${!onPace && !hard ? ' (blocco più lento del ritmo obiettivo)' : ''}`,
+  };
 }
 
 // --------------------------------------------------------------------- weekly status & recommendations
@@ -262,7 +339,7 @@ const dow = (iso) => toDate(iso).getUTCDay();
 
 export function planStatus(a) {
   const today = a.today;
-  const weeks = matchPlan(a.activities, today);
+  const { weeks, gates, goal, history } = matchPlan(a.activities, today);
   const current = weeks.find((w) => w.weekState === 'current') ?? (today < PLAN_START ? weeks[0] : weeks.at(-1));
   const past = weeks.filter((w) => w.weekState === 'past');
   const key = past.flatMap((w) => w.sessions.filter((s) => !s.optional));
@@ -275,9 +352,6 @@ export function planStatus(a) {
   // last week's key session, while it can still be recovered (or was just recovered)
   const prevWeek = weeks.find((w) => w.week === current.week - 1);
   const recovery = prevWeek?.sessions.find((s) => !s.optional && (s.recoverable || (s.match?.late && today <= s.recoverUntil))) ?? null;
-  const gates = evaluateGates(weeks);
-  const lastGraded = [...gates].reverse().find((g) => g.grade);
-  const goal = consecutiveMissed >= 2 && (!lastGraded || lastGraded.grade === 'A') ? 'B' : lastGraded?.grade ?? 'A';
 
   // habits from the last 8 weeks of Garmin data
   const recent = a.activities.filter((x) => diffDays(today, x.date) < 56);
@@ -325,6 +399,9 @@ export function planStatus(a) {
     gates,
     goal,
     goalPace: goalPace(goal),
+    goalTime: goalTime(goal),
+    paces: pacesFor(goal),
+    goalHistory: history,
     keyDone,
     keyPartial,
     keyMissed: key.filter((s) => s.state === 'missed').length,

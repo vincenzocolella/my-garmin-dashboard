@@ -1,6 +1,6 @@
 // Heuristic engine: deterministic diagnostics computed from the analytics object.
 // Used when no AI provider is configured, and as instant "first draft" before an AI call.
-import { PLAN_START, RACE_DATE } from './planData';
+import { PLAN_START, RACE_DATE, RACE_GOALS } from './planData';
 import { summaryText } from './summary';
 import { clamp, diffDays, fmt, fmtDuration, fmtH, fmtPace, isNum, mean, round, signed } from './util';
 
@@ -22,8 +22,8 @@ export function hrZones(a) {
 export function trainingPaces(a) {
   // while the half-marathon plan is running, its paces (calibrated on the 10 km test) win over the VO2max model
   if (a.plan && a.today >= PLAN_START && a.today <= RACE_DATE) {
-    const race = Number(a.plan.goalPace.split(':')[0]) * 60 + Number(a.plan.goalPace.split(':')[1]);
-    return { easy: [390, 430], threshold: 328, tenK: 298, long: 410, race };
+    const p = a.plan.paces; // follow the current goal (C → B → A as checkpoints are passed)
+    return { easy: [405, 450], threshold: p.T, tenK: p.I, long: 420, race: p.RP };
   }
   const p10 = a.race.predictions.find((p) => p.key === '10k')?.pace;
   const pHalf = a.race.predictions.find((p) => p.key === 'half')?.pace;
@@ -208,12 +208,12 @@ export function cardInsights(a) {
   const half = a.race.predictions.find((x) => x.key === 'half');
   // half-marathon estimate vs plan goals A/B/C (1:59 / 2:03 / 2:10)
   const est = half?.model;
-  const goals = [['A', 7140], ['B', 7380], ['C', 7800]];
+  const goals = RACE_GOALS.map((g) => [g.label[0], Number(g.time.split(':')[0]) * 3600 + Number(g.time.split(':')[1]) * 60]);
   const hit = isNum(est) ? goals.find(([, t]) => est <= t + 59) : null;
   out.race = {
     text: !isNum(est) ? 'Serve il VO2max o una corsa recente per stimare la mezza.'
-      : hit?.[0] === 'A' ? `Oggi vali circa ${fmtDuration(est)}: il sub-2 è già nelle gambe, il piano serve a tenerlo fino al km 21.`
-      : hit ? `Oggi vali circa ${fmtDuration(est)}, da obiettivo ${hit[0]}: per l’A mancano circa ${Math.round((est - 7140) / 60)} minuti.`
+      : hit?.[0] === 'A' ? `Oggi vali circa ${fmtDuration(est)}: l’A è già nelle gambe, il piano serve a tenerlo fino al km 21.`
+      : hit ? `Oggi vali circa ${fmtDuration(est)}, da obiettivo ${hit[0]}: per l’A (${RACE_GOALS[0].time}) mancano circa ${Math.round((est - goals[0][1]) / 60)} minuti.`
       : `Oggi vali circa ${fmtDuration(est)}, sopra anche l’obiettivo C: costruisci volume prima di pensare al ritmo.`,
     tone: hit?.[0] === 'A' ? 'good' : hit ? 'warn' : 'bad',
   };
@@ -462,7 +462,8 @@ function planLines(a) {
   else lines.push('• Pesi: nessun leg day nelle 48 h prima del lungo. Perfetto.');
   if (p.gelsActive && key?.targetKm >= 14) lines.push('• Gel ai minuti 30, 60 e 90, stesso prodotto della gara.');
   const next = p.gates.find((g) => !g.grade && (g.week ?? 99) >= w.week);
-  if (next) lines.push(`• Prossimo controllo: settimana ${next.week} (${next.when}). A se ${next.a}.`);
+  if (next) lines.push(`• Prossimo controllo: settimana ${next.week} (${next.when}). ${next.kind === 'abs' ? `A se ${next.a}, B se ${next.b}` : `Sali di obiettivo se ${next.a}, resti se ${next.b}`}.`);
+  (p.goalHistory ?? []).slice(-2).forEach((h) => lines.push(`• Settimana ${h.week}: obiettivo da ${h.from} a ${h.to} (${h.why}).`));
   const graded = p.gates.filter((g) => g.grade);
   if (graded.length) lines.push(`• Controlli: ${graded.map((g) => `sett. ${g.week} → ${g.grade}`).join(', ')}.`);
   return lines;

@@ -81,9 +81,9 @@ export const INFO = {
     read: 'RPE medio ≥ 8,5 per settimane = carico neuromuscolare alto, tienine conto prima dei lunghi.',
   },
   planOverview: {
-    what: 'Il tuo piano mezza maratona sub-2:00: 22 settimane, 1 uscita chiave a settimana più una facoltativa a settimane alterne.',
+    what: 'Il tuo piano mezza maratona: 22 settimane, 1 uscita chiave a settimana più una facoltativa a settimane alterne. Obiettivi A 1:50, B 1:54, C 1:59: si parte dalla C e si sale ai controlli.',
     how: 'Ogni corsa Garmin dal 2 novembre è abbinata automaticamente alla sessione più simile della sua settimana: distanza (60%) e tipo (40%: lungo, qualità, facile). Punteggio ≥ 0,75 con ≥ 85% della distanza = fatta, altrimenti parziale.',
-    read: 'Aderenza = chiavi fatte (parziali al 50%) / chiavi in calendario. L’obiettivo A/B/C si aggiorna dai controlli e scende se salti 2 chiavi di fila.',
+    read: 'Aderenza = chiavi fatte (parziali al 50%) / chiavi in calendario. L’obiettivo sale o scende di un livello a ogni controllo (il test 10 km lo fissa direttamente) e scende di uno se salti 2 chiavi di fila. I ritmi delle sessioni seguono sempre l’obiettivo attuale.',
   },
   planWeek: {
     what: 'Le sessioni di questa settimana e cosa fare con la seconda uscita.',
@@ -91,8 +91,8 @@ export const INFO = {
     read: '✓ verde = rispettato, ambra = da correggere. Se la chiave non è ancora fatta, viene prima di tutto.',
   },
   planGates: {
-    what: 'I 4 controlli del piano (settimane 9, 13, 15, 18) che decidono tra obiettivo A (1:59), B (2:03) e C (2:10).',
-    how: 'Valutati automaticamente dai lap: FC media degli ultimi 2-3 km del blocco a ritmo gara (≤ 175 → A, 176-178 → B, > 178 → C) e sforzo percepito se lo inserisci sull’orologio a fine corsa. Il test 10 km usa i 10 km più veloci consecutivi (≤ 53:00 → A, ≤ 54:30 → B).',
+    what: 'I 4 controlli del piano (settimane 9, 13, 15, 18) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
+    how: 'Settimane 9, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale; dai lap si legge la FC media degli ultimi 2-3 km e lo sforzo (se lo inserisci sull’orologio): FC ≤ 175 e sforzo ≤ 7/10 → sali di un livello, 176-178 o 8/10 → resti, > 178 o ≥ 9/10 → scendi. Se il blocco è più lento del ritmo obiettivo non si sale. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
     read: 'Se ti fermi o cammini durante un controllo, scegli direttamente C.',
   },
   planZones: {
@@ -296,7 +296,7 @@ const ITEMS = {
   ],
   planOverview: [
     ['Settimana', 'Settimana corrente del piano di 22', '—'],
-    ['Obiettivo attuale', 'A = 1:59, B = 2:03, C = 2:10, aggiornato dai controlli', 'A'],
+    ['Obiettivo attuale', 'C = 1:59 (partenza), B = 1:54, A = 1:50: sale o scende ai controlli', 'A entro la settimana 18'],
     ['Aderenza chiavi', 'Uscite chiave fatte (parziali al 50%)', '≥ 85%'],
     ['Barra settimane', 'Verde fatta, ambra parziale, rossa saltata, azzurra in corso', 'tutta verde'],
   ],
@@ -307,8 +307,8 @@ const ITEMS = {
     ['Seconda uscita', 'Consiglio sulla facoltativa in base a readiness, carico e malesseri', '—'],
   ],
   planGates: [
-    ['A / B / C', 'Esito del controllo e obiettivo che ne deriva', 'A'],
-    ['Dettaglio', 'Blocco trovato nei lap, FC degli ultimi km e sforzo', 'FC ≤ 175 e sforzo ≤ 7/10'],
+    ['Lettera', 'Obiettivo dopo il controllo', 'una lettera più su'],
+    ['Dettaglio', 'Blocco trovato nei lap e ritmo obiettivo, FC degli ultimi km, sforzo', 'FC ≤ 175 e sforzo ≤ 7/10 al ritmo obiettivo'],
   ],
   planZones: [
     ['Ritmi', 'Passi da tenere sul Garmin per ogni tipo di lavoro', '—'],
