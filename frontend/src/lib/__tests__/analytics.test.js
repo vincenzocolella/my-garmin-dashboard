@@ -69,3 +69,16 @@ describe('longevity', () => {
     expect(a.longevity.levers.every((p) => !['hrv', 'stress'].includes(p.key))).toBe(true);
   });
 });
+
+describe('AI answer cache key', () => {
+  it('same data → same key; a new activity or another range → new key', async () => {
+    const { dataFingerprint } = await import('../ai');
+    const ds = generateDemo('balanced');
+    const a1 = computeAnalytics(ds, { rangeDays: 30 });
+    const a2 = computeAnalytics(ds, { rangeDays: 30 });
+    expect(dataFingerprint(a1)).toBe(dataFingerprint(a2));
+    expect(dataFingerprint(computeAnalytics(ds, { rangeDays: 90 }))).not.toBe(dataFingerprint(a1));
+    const extra = { ...ds.activities.at(-1), id: 1, date: ds.today, start: `${ds.today} 18:00:00` };
+    expect(dataFingerprint(computeAnalytics({ ...ds, activities: [...ds.activities, extra] }, { rangeDays: 30 }))).not.toBe(dataFingerprint(a1));
+  });
+});

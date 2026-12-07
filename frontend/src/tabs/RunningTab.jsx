@@ -201,6 +201,17 @@ function RunDetail({ a, run, onClose }) {
         <Kpi label="Carico" value={fmt(run.trimp ?? run.pmcLoad)} sub={`dislivello ${fmt(run.elevation)} m · ${fmt(run.calories)} kcal`} />
       </div>
 
+      {run.cond && (isNum(run.cond.tempC) || isNum(run.cond.climb)) && (
+        <div className="mt-3 rounded-md border border-edge bg-void/50 px-3 py-2 text-xs text-gray-300">
+          <b className="text-cyan">Condizioni</b>
+          {isNum(run.cond.tempC) && <> · {fmt(run.cond.tempC)} °C{isNum(run.cond.dewC) ? ` (rugiada ${fmt(run.cond.dewC)} °C)` : ''}</>}
+          {isNum(run.cond.climb) && <> · +{run.cond.climb} m{isNum(run.cond.descent) ? ` / −${run.cond.descent} m` : ''}</>}
+          {run.cond.corrected
+            ? <> · equivale a <b className="num text-gray-100">{fmtPace(run.cond.equivPace)}/km</b> in piano e a temperatura mite{run.cond.gradePct >= 1 ? ` (dislivello +${fmt(run.cond.gradePct, 1)}%` : ' ('}{run.cond.heatPct > 0 ? `${run.cond.gradePct >= 1 ? ', ' : ''}temperatura +${fmt(run.cond.heatPct, 1)}%)` : ')'}</>
+            : <> · condizioni neutre, nessuna correzione</>}
+        </div>
+      )}
+
       {d.lapRows.length > 1 ? (
         <div className="mt-5 grid gap-5 lg:grid-cols-5">
           <div className="lg:col-span-3">
@@ -313,7 +324,7 @@ function EfficiencyCard({ a }) {
   const ch = t?.change;
   const dec = [...a.runs].reverse().filter((r) => isNum(r.decoupling)).map((r) => ({ date: r.date, decoupling: r.decoupling, name: r.name }));
   return (
-    <Card title="Efficienza aerobica · stai migliorando?" subtitle={t ? `Passo che tieni al limite della Z2 (${t.refHr} bpm), stimato da ogni km di ogni corsa · ${t.points} km in ${t.windowDays} giorni` : 'Quanto vai veloce a parità di battiti'} icon={Gauge} insightKey="ef" info="hrPace" className="lg:col-span-3">
+    <Card title="Efficienza aerobica · stai migliorando?" subtitle={t ? `Passo che tieni al limite della Z2 (${t.refHr} bpm), da ogni km di ogni corsa, corretto per dislivello e temperatura · ${t.points} km in ${t.windowDays} giorni` : 'Quanto vai veloce a parità di battiti'} icon={Gauge} insightKey="ef" info="hrPace" className="lg:col-span-3">
       <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
         <Kpi label={t ? `Passo a ${t.refHr} bpm · ora` : 'Passo a FC Z2'} value={fmtPace(t?.series.at(-1)?.paceAtHr)} unit="/km" big />
         <Kpi label="vs 2 mesi fa" value={ch ? `${ch.pace > 0 ? '+' : ''}${ch.pace}` : '—'} unit="s/km" tone={ch ? (ch.pace <= -5 ? 'good' : ch.pace >= 5 ? 'bad' : undefined) : undefined}

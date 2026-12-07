@@ -1,6 +1,7 @@
 // Sub-2:00 half-marathon plan: auto-matching of Garmin runs to planned sessions,
 // block analysis from laps, A/B/C checkpoints and weekly recommendations.
 import { GATES, PLAN_START, RACE_DATE, RACE_GOALS, TRAINING_PLAN } from './planData';
+import { flatDistance, heatPenalty, hrHeatOffset } from './conditions';
 import { addDays, diffDays, isNum, mean, round, toDate } from './util';
 
 export { PLAN_START, RACE_DATE };
@@ -157,7 +158,8 @@ export function findBlock(laps, km, { contiguous = true, lastKm = 2 } = {}) {
     tail.push(best.idx[k]);
     d += L[best.idx[k]][0];
   }
-  return { ...best, km: round(best.dist / 1000, 2), hrAvg: round(hrOf(best.idx)), hrLast: round(hrOf(tail)), lastKm };
+  const flat = best.idx.reduce((t, k) => t + flatDistance(L[k][0], L[k][3], L[k][4]), 0);
+  return { ...best, km: round(best.dist / 1000, 2), hrAvg: round(hrOf(best.idx)), hrLast: round(hrOf(tail)), lastKm, gradePace: (best.time / flat) * 1000 };
 }
 
 // --------------------------------------------------------------------- matching
@@ -322,14 +324,19 @@ function evaluateGate(def, info, s, week, goal) {
   const b = findBlock(run.laps, def.blockKm, { lastKm: def.lastKm });
   if (!b || !isNum(b.hrLast)) return { ...base, detail: 'Lap o FC non disponibili per valutare il blocco' };
   const rpe = run.rpe;
-  const hard = b.hrLast > 178 || (rpe ?? 0) >= 9;
-  const ok = b.hrLast >= 176 || (rpe ?? 0) >= 8;
-  const onPace = b.pace <= target + 5; // a block slower than the goal pace cannot promote
+  // conditions: the block's pace on flat ground and in mild temperature, HR minus the heat effect
+  const tempC = run.weather?.tempC;
+  const pace = b.gradePace / (1 + heatPenalty(tempC));
+  const hr = b.hrLast - hrHeatOffset(tempC);
+  const adjusted = Math.abs(pace - b.pace) >= 2 || hr !== b.hrLast;
+  const hard = hr > 178 || (rpe ?? 0) >= 9;
+  const ok = hr >= 176 || (rpe ?? 0) >= 8;
+  const onPace = pace <= target + 5; // a block slower than the goal pace cannot promote
   const dir = hard ? -1 : ok || !onPace ? 0 : 1;
   const newGoal = stepGoal(goal, dir);
   return {
     ...base, grade: newGoal, newGoal,
-    detail: `Blocco ${b.km} km a ${mmss(b.pace)}/km (ritmo obiettivo ${goal}: ${mmss(target)}) · FC ultimi ${def.lastKm} km ${b.hrLast}${isNum(rpe) ? ` · sforzo ${rpe}/10` : ' · sforzo non registrato'} → ${dir > 0 ? 'sali a' : dir < 0 ? 'scendi a' : 'resti su'} ${newGoal}${!onPace && !hard ? ' (blocco più lento del ritmo obiettivo)' : ''}`,
+    detail: `Blocco ${b.km} km a ${mmss(b.pace)}/km${adjusted ? ` (${mmss(pace)} in piano e a temperatura mite${isNum(tempC) ? `, ${round(tempC)} °C` : ''})` : ''} · ritmo obiettivo ${goal}: ${mmss(target)} · FC ultimi ${def.lastKm} km ${b.hrLast}${hr !== b.hrLast ? ` (${hr} al netto del caldo)` : ''}${isNum(rpe) ? ` · sforzo ${rpe}/10` : ' · sforzo non registrato'} → ${dir > 0 ? 'sali a' : dir < 0 ? 'scendi a' : 'resti su'} ${newGoal}${!onPace && !hard ? ' (blocco più lento del ritmo obiettivo)' : ''}`,
   };
 }
 

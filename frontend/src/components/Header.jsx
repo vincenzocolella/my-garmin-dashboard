@@ -1,5 +1,5 @@
 import { Bot, Dna, Dumbbell, Footprints, Loader2, MessageSquare, RefreshCw, Settings, Zap } from 'lucide-react';
-import { SCENARIOS } from '../lib/demo';
+import { SCENARIOS } from '../lib/scenarios';
 
 export const TABS = [
   { key: 'health', label: 'Salute & Recupero', icon: Dna },

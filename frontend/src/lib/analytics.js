@@ -1,6 +1,7 @@
 import {
   addDays, clamp, dateRange, diffDays, fmt, fmtH, isNum, linreg, mean, pctChange, round, sd, sum, weekStart,
 } from './util';
+import { runConditions } from './conditions';
 import { detectIllness, episodeStats } from './illness';
 import { planStatus } from './plan';
 import { zoneConfig, zoneOf } from './zones';
@@ -116,7 +117,11 @@ function enrich(a, prof) {
   const midUpPct = zTot ? ((zones[2] + zones[3] + zones[4]) / zTot) * 100 : null;
   const speed = a.avgSpeed || (a.distance && a.duration ? a.distance / a.duration : null);
   const pace = speed ? 1000 / speed : null;
-  const ef = speed && isNum(a.avgHr) ? (speed * 60) / a.avgHr : null;
+  // efficiency on the equivalent pace (flat ground, mild temperature): hills and heat no longer read as lost fitness
+  const cond = a.kind === 'run' ? runConditions(a) : null;
+  const efSpeed = cond ? 1000 / cond.equivPace : speed;
+  const ef = efSpeed && isNum(a.avgHr) ? (efSpeed * 60) / a.avgHr : null;
+  const efRaw = speed && isNum(a.avgHr) ? (speed * 60) / a.avgHr : null;
   const hard = (a.anaerobicTE ?? 0) >= 2.5 || (highPct ?? 0) >= 25 || (hrr ?? 0) >= 0.82;
   const long = a.kind === 'run' && (a.duration >= 85 * 60 || a.distance >= 16000);
   const intendedEasy = a.kind === 'run' && !hard && !long && (a.aerobicTE ?? 0) <= 3.3 && (a.anaerobicTE ?? 0) < 1;
@@ -132,6 +137,8 @@ function enrich(a, prof) {
     highPct,
     pace,
     ef,
+    efRaw,
+    cond,
     hard,
     long,
     intendedEasy,

@@ -1,7 +1,7 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Cpu, Info, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { INFO } from '../lib/info';
-import { aiAvailable, callAI, cleanText, parseJson, systemFor, taskPrompt } from '../lib/ai';
+import { aiAvailable, aiTime, cachedAI, callAI, cleanText, dataFingerprint, parseJson, storeAI, systemFor, taskPrompt } from '../lib/ai';
 import { cardInsights, PERSONAS } from '../lib/insights';
 
 export const TONE = {
@@ -21,10 +21,15 @@ export function AIProvider({ settings, analytics, backendStatus, children }) {
   const [insLoading, setInsLoading] = useState(false);
   const [insError, setInsError] = useState('');
   const heuristics = useMemo(() => (analytics ? cardInsights(analytics) : {}), [analytics]);
-  const dataKey = analytics ? `${analytics.source}:${analytics.scenario}:${analytics.rangeDays}:${analytics.latestDate}` : '';
+  const insightsKey = analytics ? `insights:${settings.persona}:${dataFingerprint(analytics)}` : '';
   useEffect(() => {
-    setAiInsights(null);
-  }, [dataKey]);
+    const hit = cachedAI(insightsKey);
+    try {
+      setAiInsights(hit ? JSON.parse(hit.text) : null);
+    } catch {
+      setAiInsights(null);
+    }
+  }, [insightsKey]);
 
   const generate = useCallback(
     async (task, extra = {}) => {
@@ -40,13 +45,15 @@ export function AIProvider({ settings, analytics, backendStatus, children }) {
     setInsError('');
     try {
       const text = await callAI(settings, { system: systemFor(settings.persona), prompt: taskPrompt('insights', analytics), json: true });
-      setAiInsights(parseJson(text));
+      const parsed = parseJson(text);
+      setAiInsights(parsed);
+      storeAI(insightsKey, JSON.stringify(parsed));
     } catch (e) {
       setInsError(e.message);
     } finally {
       setInsLoading(false);
     }
-  }, [available, analytics, settings]);
+  }, [available, analytics, settings, insightsKey]);
 
   const value = { available, settings, analytics, heuristics, aiInsights, insLoading, insError, requestInsights, generate, persona: settings.persona };
   return <AICtx.Provider value={value}>{children}</AICtx.Provider>;
@@ -207,15 +214,22 @@ export function AIBox({ title, icon: Icon = Sparkles, task, heuristic, extra, cl
   const persona = ai.persona;
   const heuristicText = useMemo(() => (ai.analytics ? heuristic(ai.analytics, persona) : ''), [ai.analytics, persona, heuristic]);
   const extraKey = extra?.run?.id ?? '';
+  const cacheKey = ai.analytics ? `${task}:${persona}:${extraKey}:${dataFingerprint(ai.analytics)}` : '';
+  const [savedAt, setSavedAt] = useState('');
   useEffect(() => {
-    setResult(null);
-  }, [ai.analytics?.latestDate, ai.analytics?.rangeDays, persona, extraKey]);
+    const hit = cachedAI(cacheKey); // same data as the last AI answer: show it again
+    setResult(hit?.text ?? null);
+    setSavedAt(aiTime(hit));
+  }, [cacheKey]);
 
   const run = async () => {
     setLoading(true);
     setError('');
     try {
-      setResult(await ai.generate(task, { ...extra, persona }));
+      const text = await ai.generate(task, { ...extra, persona });
+      storeAI(cacheKey, text);
+      setResult(text);
+      setSavedAt(aiTime({ at: new Date().toISOString() }));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -247,7 +261,7 @@ export function AIBox({ title, icon: Icon = Sparkles, task, heuristic, extra, cl
         {result ?? heuristicText}
       </div>
       <div className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-600">
-        {result ? <><Sparkles size={10} className="text-cyan" /> generato da AI · verifica sempre i consigli</> : <><Cpu size={10} /> motore euristico deterministico</>}
+        {result ? <><Sparkles size={10} className="text-cyan" /> generato da AI{savedAt ? ` alle ${savedAt}` : ''} · verifica sempre i consigli</> : <><Cpu size={10} /> motore euristico deterministico</>}
       </div>
     </section>
   );

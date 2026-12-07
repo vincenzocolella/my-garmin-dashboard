@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
-import { ChatDrawer } from './components/ChatDrawer';
 import { Header, RANGES } from './components/Header';
 import { JudgePanel } from './components/JudgePanel';
-import { SettingsModal } from './components/SettingsModal';
 import { AIProvider, ErrorBoundary } from './components/ui';
 import { aiAvailable } from './lib/ai';
 import { computeAnalytics } from './lib/analytics';
 import { apiFetch } from './lib/api';
-import { generateDemo, SCENARIOS } from './lib/demo';
+import { SCENARIOS } from './lib/scenarios';
 import { useSettings, useStored } from './lib/settings';
 import { addDays, localToday } from './lib/util';
 import { HealthTab } from './tabs/HealthTab';
-import { RunningTab } from './tabs/RunningTab';
-import { StrengthTab } from './tabs/StrengthTab';
+
+// loaded on demand: the first screen only needs the health tab
+const RunningTab = lazy(() => import('./tabs/RunningTab').then((m) => ({ default: m.RunningTab })));
+const StrengthTab = lazy(() => import('./tabs/StrengthTab').then((m) => ({ default: m.StrengthTab })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const ChatDrawer = lazy(() => import('./components/ChatDrawer').then((m) => ({ default: m.ChatDrawer })));
+const loadDemo = async (scenario) => (await import('./lib/demo')).generateDemo(scenario);
+const TabLoading = () => (
+  <div className="flex items-center justify-center gap-3 py-24 text-sm text-gray-500"><Loader2 className="animate-spin text-cyan" size={18} /> Carico la scheda…</div>
+);
 
 const DAYS_CACHE_KEY = 'bio-os-days-v1';
 // last activities/profile/intraday from Garmin: with the cached days, the app still shows real data offline
@@ -57,14 +63,15 @@ function cachedDataset(base) {
   return last && days.length ? { ...last, today, days, intraday: last.intraday?.date === today ? last.intraday : null } : null;
 }
 // details the browser already has: the backend can skip those Garmin calls
-const hasDetails = (a) => (a.kind === 'run' ? Array.isArray(a.laps) : a.kind === 'strength' ? a.strength?.volumeKg != null : false);
+// runs: laps with climb/descent ([m, s, bpm, climb, descent]) and the weather fetched (older cached runs lack them → fetched again once)
+const hasDetails = (a) => (a.kind === 'run' ? Array.isArray(a.laps) && 'weather' in a && (a.laps.length === 0 || a.laps[0].length >= 5) : a.kind === 'strength' ? a.strength?.volumeKg != null : false);
 /** Restore laps / sets the backend skipped because the browser already had them. */
 function mergeDetails(activities, previous) {
   const prev = new Map((previous ?? []).filter(hasDetails).map((a) => [a.id, a]));
   return activities.map((a) => {
     const p = prev.get(a.id);
     if (!p || hasDetails(a)) return a;
-    return a.kind === 'run' ? { ...a, laps: p.laps, decoupling: p.decoupling } : { ...a, strength: { ...(a.strength ?? {}), ...p.strength } };
+    return a.kind === 'run' ? { ...a, laps: p.laps, decoupling: p.decoupling, weather: p.weather } : { ...a, strength: { ...(a.strength ?? {}), ...p.strength } };
   });
 }
 const sleep = (ms, signal) => new Promise((res, rej) => {
@@ -95,6 +102,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsNotice, setSettingsNotice] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const chatLoaded = useRef(false); // mount the chat on first open, then keep it (and its history)
+  if (chatOpen) chatLoaded.current = true;
   const [judgeTrigger, setJudgeTrigger] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [history, setHistory] = useState({ loading: false, done: 0, total: 0 });
@@ -109,7 +118,7 @@ export default function App() {
   const load = useCallback(
     async ({ refresh = false } = {}) => {
       if (dataSource === 'demo') {
-        setDataset(generateDemo(scenario));
+        setDataset(await loadDemo(scenario));
         setStatus({ state: 'demo', at: new Date() });
         return;
       }
@@ -170,7 +179,8 @@ export default function App() {
         }
         setStatus({ state: 'error', error: e.message, at: new Date() });
         // offline / backend asleep: last synced Garmin data from this device, demo only if there is none
-        setDataset((prev) => (prev && prev.source !== 'demo' ? prev : offline ?? generateDemo(scenario)));
+        const fallback = offline ?? (await loadDemo(scenario));
+        setDataset((prev) => (prev && prev.source !== 'demo' ? prev : fallback));
       }
     },
     [dataSource, scenario, imported, conn, fetchDays],
@@ -218,6 +228,17 @@ export default function App() {
       alive = false;
     };
   }, [dataSource, status.state, conn]);
+
+  // once the first screen is up, fetch the other tabs in the background (fast start, still available offline)
+  useEffect(() => {
+    if (!dataset) return undefined;
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 2000));
+    const id = idle(() => {
+      import('./tabs/RunningTab');
+      import('./tabs/StrengthTab');
+    });
+    return () => (window.cancelIdleCallback ?? clearTimeout)(id);
+  }, [Boolean(dataset)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // pseudo-live polling
   useEffect(() => {
@@ -287,10 +308,16 @@ export default function App() {
             <ErrorBoundary>
               <JudgePanel trigger={judgeTrigger} onPersona={(p) => updateSettings({ persona: p })} ready={['live', 'demo', 'import'].includes(status.state) || (status.state === 'error' && Boolean(dataset))} />
               {(tab === 'health' || tab === 'wellness') && <HealthTab a={analytics} history={history} />}
-              {tab === 'running' && <RunningTab a={analytics} />}
-              {tab === 'strength' && <StrengthTab a={analytics} overrides={overrides} setOverrides={setOverrides} />}
+              <Suspense fallback={<TabLoading />}>
+                {tab === 'running' && <RunningTab a={analytics} />}
+                {tab === 'strength' && <StrengthTab a={analytics} overrides={overrides} setOverrides={setOverrides} />}
+              </Suspense>
             </ErrorBoundary>
-            <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} />
+            {chatLoaded.current && (
+              <Suspense fallback={null}>
+                <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} />
+              </Suspense>
+            )}
           </AIProvider>
         )}
         <footer style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }} className="pt-2 text-center text-[10px] uppercase tracking-[0.2em] text-gray-700">
@@ -299,10 +326,12 @@ export default function App() {
       </main>
 
       {settingsOpen && (
+        <Suspense fallback={null}>
         <SettingsModal settings={settings} dataset={dataset} notice={settingsNotice}
           onSave={updateSettings} onClose={() => setSettingsOpen(false)}
           onImport={(ds) => { setImported(ds); updateSettings({ dataSource: 'import' }); }}
           onClearCache={() => { localStorage.removeItem(DAYS_CACHE_KEY); backfilled.current = ''; load({ refresh: true }); }} />
+        </Suspense>
       )}
     </div>
   );

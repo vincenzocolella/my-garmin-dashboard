@@ -267,13 +267,29 @@ def _activity_kind(type_key: str | None) -> str:
     return "other"
 
 
+def _num(v):
+    return round(v) if isinstance(v, (int, float)) else None
+
+
 def _split_detail(splits: dict | None) -> dict:
-    """Compact laps [[m, s, bpm]] (used for plan checkpoints) + Pa:HR decoupling."""
+    """Compact laps [[m, s, bpm, climb m, descent m]] (plan checkpoints, grade-adjusted pace) + Pa:HR decoupling."""
     laps = [l for l in (splits or {}).get("lapDTOs") or [] if l.get("duration") and l.get("distance")]
     return {
-        "laps": [[round(l["distance"]), round(l["duration"], 1), round(l["averageHR"]) if l.get("averageHR") else None] for l in laps],
+        "laps": [[round(l["distance"]), round(l["duration"], 1), _num(l.get("averageHR")), _num(l.get("elevationGain")), _num(l.get("elevationLoss"))]
+                 for l in laps],
         "decoupling": _decoupling([l for l in laps if l.get("averageHR")]),
     }
+
+
+def _weather(raw) -> dict | None:
+    """Weather-station conditions Garmin attaches to an activity (temperatures come in °F)."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("temp"), (int, float)):
+        return None
+    c = lambda f: round((f - 32) * 5 / 9, 1) if isinstance(f, (int, float)) else None  # noqa: E731
+    temp = c(raw.get("temp"))
+    if temp is None or not -40 <= temp <= 50:
+        return None
+    return {"tempC": temp, "dewC": c(raw.get("dewPoint")), "humidity": raw.get("relativeHumidity")}
 
 
 def _decoupling(laps: list[dict]) -> float | None:
@@ -369,9 +385,10 @@ def load_activities(start: date, end: date, known: frozenset[int] = frozenset())
 
     def enrich(a):
         if a["kind"] == "run":
-            detail = cached(f"splits:{a['id']}",
+            detail = cached(f"splits2:{a['id']}",
                             lambda: _split_detail(soft_call(lambda g: g.get_activity_splits(a["id"]))), 7 * 86400)
-            a.update(detail)
+            weather = cached(f"weather:{a['id']}", lambda: _weather(soft_call(lambda g: g.get_activity_weather(a["id"]))), 7 * 86400)
+            a.update(detail, weather=weather)
         else:
             detail = cached(f"sets:{a['id']}",
                             lambda: _strength_detail(soft_call(lambda g: g.get_activity_exercise_sets(a["id"]))), 7 * 86400)

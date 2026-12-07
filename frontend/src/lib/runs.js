@@ -1,5 +1,6 @@
 // Detailed single-run analysis and period overview of all runs.
 import { findBlock } from './plan';
+import { lapEquivPace } from './conditions';
 import { addDays, dateRange, diffDays, fmtH, isNum, linreg, mean, round, sd, sum, weekStart } from './util';
 import { zoneOf } from './zones';
 
@@ -218,11 +219,11 @@ export function hrPaceTrend(a) {
     const laps = fullLaps(r.laps).filter((l) => l[0] >= 800 && isNum(l[2]));
     if (laps.length >= 3) {
       laps.slice(1).forEach((l) => {
-        const pace = (l[1] / l[0]) * 1000;
+        const pace = lapEquivPace(l, r.weather?.tempC); // flat & mild-temperature equivalent
         if (pace >= 200 && pace <= 540) pts.push({ date: r.date, pace, hr: l[2], w: 1 });
       });
     } else if (!r.hard && isNum(r.pace) && isNum(r.avgHr) && r.pace <= 540) {
-      pts.push({ date: r.date, pace: r.pace, hr: r.avgHr, w: 2, whole: true }); // no laps: whole-run average
+      pts.push({ date: r.date, pace: r.cond?.equivPace ?? r.pace, hr: r.avgHr, w: 2, whole: true }); // no laps: whole-run average
     }
   });
   if (pts.length < 8) return null;

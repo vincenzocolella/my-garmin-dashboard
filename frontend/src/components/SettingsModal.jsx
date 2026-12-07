@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { CheckCircle2, Download, Loader2, Upload, X, XCircle } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { PROVIDERS } from '../lib/ai';
-import { SCENARIOS } from '../lib/demo';
+import { SCENARIOS } from '../lib/scenarios';
 import { PERSONAS } from '../lib/insights';
 import { REPO_RAW } from '../lib/settings';
 import { Button } from './ui';

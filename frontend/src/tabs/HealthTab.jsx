@@ -3,6 +3,7 @@ import { BatteryCharging, BrainCircuit, Cpu, HeartPulse, Hourglass, Loader2, Moo
 import { C, RingGauge, TimeChart } from '../components/charts/Charts';
 import { AIBox, Button, Card, Kpi, Legend, TONE, useAI } from '../components/ui';
 import { sleepCoachText } from '../lib/insights';
+import { aiTime, cachedAI, dataFingerprint, storeAI } from '../lib/ai';
 import { dailySummary } from '../lib/summary';
 import { SymptomRadar } from './SymptomRadar';
 import { fmt, fmtDay, fmtH, fmtHours, fmtWeekday, isNum, signed } from '../lib/util';
@@ -18,13 +19,23 @@ function SummaryCard({ a }) {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => setResult(null), [a.latestDate, ai.persona]);
+  // the "today so far" part changes during the day: the cached AI text is valid for 3 hours of the same data
+  const cacheKey = `summary:${ai.persona}:${dataFingerprint(a)}:${s.todayAvailable ? Math.floor(new Date().getHours() / 3) : 'm'}`;
+  const [savedAt, setSavedAt] = useState('');
+  useEffect(() => {
+    const hit = cachedAI(cacheKey);
+    setResult(hit?.text ?? null);
+    setSavedAt(aiTime(hit));
+  }, [cacheKey]);
   const t = TONE[s.tone] ?? TONE.neutral;
   const run = async () => {
     setLoading(true);
     setError('');
     try {
-      setResult(await ai.generate('summary'));
+      const text = await ai.generate('summary');
+      storeAI(cacheKey, text);
+      setResult(text);
+      setSavedAt(aiTime({ at: new Date().toISOString() }));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -80,7 +91,7 @@ function SummaryCard({ a }) {
         </>
       )}
       <div className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-600">
-        {result ? <><Sparkles size={10} className="text-cyan" /> raccontato dall’AI · verifica sempre i consigli</> : <><Cpu size={10} /> motore euristico · confronti con la tua normalità degli ultimi 30 giorni</>}
+        {result ? <><Sparkles size={10} className="text-cyan" /> raccontato dall’AI{savedAt ? ` alle ${savedAt}` : ''} · verifica sempre i consigli</> : <><Cpu size={10} /> motore euristico · confronti con la tua normalità degli ultimi 30 giorni</>}
       </div>
     </Card>
   );

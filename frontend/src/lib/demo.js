@@ -1,12 +1,7 @@
 import { addDays, clamp, localToday, rng, round, toDate } from './util';
 import { parseBlock, PLAN_WEEKS } from './plan';
 
-export const SCENARIOS = {
-  balanced: { label: 'Bilanciato', desc: 'Blocco di costruzione progressivo, recupero adeguato.' },
-  overtraining: { label: 'Overtraining', desc: 'Ultime 3 settimane: volume +70%, easy run troppo veloci, leg day prima delle ripetute.' },
-  peak: { label: 'Peak Form', desc: 'Scarico pre-gara di 12 giorni: TSB positivo, HRV in salita.' },
-  sleep_deprivation: { label: 'Sleep Deprivation', desc: 'Ultimi 10 giorni a ~5h di sonno, stress serale alto.' },
-};
+export { SCENARIOS } from './scenarios';
 
 const MAX_HR = 189;
 const REST_HR = 50;
@@ -80,6 +75,9 @@ function makeRun(kind, ctx) {
   const pace = duration / km;
   const avgHr = Math.round(laps.reduce((t, l) => t + l[2] * l[1], 0) / duration);
   const zTot = spec.zones.reduce((a, b) => a + b, 0);
+  const elev = Math.round(20 + r() * 120);
+  const doy = (toDate(date) - toDate(date.slice(0, 4) + '-01-01')) / 86400000;
+  const tempC = round(11 - 9 * Math.cos((2 * Math.PI * (doy - 15)) / 365) + r.normal(0, 3), 1); // Basel-like seasons
   return {
     id,
     date,
@@ -97,13 +95,14 @@ function makeRun(kind, ctx) {
     aerobicTE: round(spec.te[0] + r.normal(0, 0.2), 1),
     anaerobicTE: round(Math.max(0, spec.te[1] + r.normal(0, 0.2)), 1),
     garminLoad: null,
-    elevation: Math.round(20 + r() * 120),
+    elevation: elev,
+    weather: { tempC, dewC: round(tempC - 4 - r() * 4, 1), humidity: Math.round(55 + r() * 30) },
     vo2max: null,
     avgPower: Math.round(250 + (360 - pace) * 0.9),
     zones: spec.zones.map((z) => Math.round((duration * z) / zTot)),
     rpe: null,
     decoupling: spec.dec == null ? null : round(Math.max(0.3, spec.dec + r.normal(0, 1)), 1),
-    laps,
+    laps: laps.map((l) => [...l, Math.round((elev / laps.length) * (0.5 + r())), Math.round((elev / laps.length) * (0.5 + r()))]),
     strength: null,
   };
 }

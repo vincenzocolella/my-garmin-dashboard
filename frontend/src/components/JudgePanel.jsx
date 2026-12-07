@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Cpu, Gavel, Loader2, Sparkles } from 'lucide-react';
+import { aiTime, cachedAI, dataFingerprint, storeAI } from '../lib/ai';
 import { judgeText, PERSONAS } from '../lib/insights';
 import { Button, useAI } from './ui';
 
@@ -20,11 +21,15 @@ const readCache = () => {
 export function JudgePanel({ trigger, onPersona, ready }) {
   const ai = useAI();
   const [open, setOpen] = useState(false);
+  const judgeKey = (p) => (ai.analytics ? `judge:${p}:${dataFingerprint(ai.analytics)}` : '');
   const [result, setResult] = useState(() => {
+    const hit = cachedAI(judgeKey(ai.persona));
+    if (hit) return hit.text;
     const c = readCache();
     return c?.persona === ai.persona ? c.text : null;
   });
-  const [stale, setStale] = useState(() => Boolean(readCache()));
+  const [stale, setStale] = useState(() => !cachedAI(judgeKey(ai.persona)) && Boolean(readCache()));
+  const [savedAt, setSavedAt] = useState(() => aiTime(cachedAI(judgeKey(ai.persona)) ?? readCache()));
   const autoDone = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -43,8 +48,10 @@ export function JudgePanel({ trigger, onPersona, ready }) {
     setError('');
     try {
       const text = await ai.generate('judge', { persona });
+      storeAI(judgeKey(persona), text);
       setResult(text);
       setStale(false);
+      setSavedAt(aiTime({ at: new Date().toISOString() }));
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify({ text, persona, at: new Date().toISOString() }));
       } catch {
@@ -61,6 +68,15 @@ export function JudgePanel({ trigger, onPersona, ready }) {
   // every time the app is opened: judge again as soon as fresh data and the AI provider are available
   useEffect(() => {
     if (autoDone.current || !ready || !ai.analytics) return undefined;
+    const hit = cachedAI(judgeKey(persona));
+    if (hit) {
+      // data unchanged since the last judgement: it is already up to date, no new AI call
+      autoDone.current = true;
+      setResult(hit.text);
+      setStale(false);
+      setSavedAt(aiTime(hit));
+      return undefined;
+    }
     if (ai.available) {
       autoDone.current = true;
       run({ silent: true });
@@ -90,7 +106,9 @@ export function JudgePanel({ trigger, onPersona, ready }) {
   useEffect(() => {
     if (persona === firstPersona.current) return;
     firstPersona.current = persona;
-    setResult(null);
+    const hit = cachedAI(judgeKey(persona));
+    setResult(hit?.text ?? null);
+    setSavedAt(aiTime(hit));
     setStale(false);
   }, [persona]);
 
@@ -125,7 +143,7 @@ export function JudgePanel({ trigger, onPersona, ready }) {
             {loading && !result ? 'Analisi dei dati in corso…' : result ?? heuristic}
           </div>
           <div className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-600">
-            {result ? <><Sparkles size={10} className="text-cyan" />AI · {PERSONAS[persona].label}{stale && ' · giudizio precedente, aggiornamento in corso'}</> : <><Cpu size={10} />motore euristico · {PERSONAS[persona].label}</>}
+            {result ? <><Sparkles size={10} className="text-cyan" />AI · {PERSONAS[persona].label}{savedAt && ` · ${savedAt}`}{stale && ' · giudizio precedente, aggiornamento in corso'}</> : <><Cpu size={10} />motore euristico · {PERSONAS[persona].label}</>}
           </div>
         </div>
       )}

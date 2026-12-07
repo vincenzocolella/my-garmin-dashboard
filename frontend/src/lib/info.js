@@ -62,7 +62,7 @@ export const INFO = {
   },
   runs: {
     what: 'Le tue ultime corse con tutte le metriche.',
-    how: 'Passo = durata / distanza. TE = Training Effect Garmin aerobico/anaerobico (0-5). Decoupling dai lap. EF = velocità / FC. ⚠ = corsa facile con troppo tempo in Z3+.',
+    how: 'Passo = durata / distanza. TE = Training Effect Garmin aerobico/anaerobico (0-5). Decoupling dai lap. EF = velocità equivalente (corretta per dislivello e temperatura) / FC. ⚠ = corsa facile con troppo tempo in Z3+.',
     read: 'Clicca una riga per la critica della sessione; clicca le intestazioni per ordinare.',
   },
   hybrid: {
@@ -92,7 +92,7 @@ export const INFO = {
   },
   planGates: {
     what: 'I 4 controlli del piano (settimane 9, 13, 15, 18) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
-    how: 'Settimane 9, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale; dai lap si legge la FC media degli ultimi 2-3 km e lo sforzo (se lo inserisci sull’orologio): FC ≤ 175 e sforzo ≤ 7/10 → sali di un livello, 176-178 o 8/10 → resti, > 178 o ≥ 9/10 → scendi. Se il blocco è più lento del ritmo obiettivo non si sale. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
+    how: 'Settimane 9, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale; dai lap si legge la FC media degli ultimi 2-3 km e lo sforzo (se lo inserisci sull’orologio): FC ≤ 175 e sforzo ≤ 7/10 → sali di un livello, 176-178 o 8/10 → resti, > 178 o ≥ 9/10 → scendi. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
     read: 'Se ti fermi o cammini durante un controllo, scegli direttamente C.',
   },
   planZones: {
@@ -147,7 +147,7 @@ Object.assign(INFO, {
   },
   hrPace: {
     what: 'Efficienza aerobica: quanto vai veloce a parità di battiti. È la prova più diretta che il motore aerobico sta migliorando.',
-    how: 'Ogni km di ogni corsa (escluso il primo, dove la FC sta ancora salendo) diventa un punto passo-FC. Dalla relazione media tra passo e FC di tutti i tuoi km stimo che ritmo avresti tenuto al limite della tua Z2. Ogni punto settimanale è la mediana delle 4 settimane precedenti; la finestra è il periodo selezionato, minimo 120 giorni. “FC a ritmo costante” e “passo a FC costante” sono lo stesso dato visto da due lati, per questo il grafico è uno solo. Trend EF = regressione dell’Efficiency Factor (velocità / FC) sulle sole corse facili del periodo. Deriva cardiaca (decoupling) = calo dell’efficienza tra prima e seconda metà di ogni corsa.',
+    how: 'Ogni km di ogni corsa (escluso il primo, dove la FC sta ancora salendo) diventa un punto passo-FC, con il passo convertito in “passo equivalente” in piano e a temperatura mite: ogni metro di salita conta come 6 m in piano e ogni metro di discesa ne restituisce 3 (costo energetico di Minetti), la temperatura del meteo Garmin rallenta il passo dello 0,35% per °C sopra i 15 °C e dello 0,2% per °C sotto i 5 °C. Così salite e caldo non sembrano perdita di forma. Dalla relazione media tra passo e FC di tutti i tuoi km stimo che ritmo avresti tenuto al limite della tua Z2. Ogni punto settimanale è la mediana delle 4 settimane precedenti; la finestra è il periodo selezionato, minimo 120 giorni. “FC a ritmo costante” e “passo a FC costante” sono lo stesso dato visto da due lati, per questo il grafico è uno solo. Trend EF = regressione dell’Efficiency Factor (velocità / FC) sulle sole corse facili del periodo. Deriva cardiaca (decoupling) = calo dell’efficienza tra prima e seconda metà di ogni corsa.',
     read: 'Migliori se la linea sale (più veloce a parità di battiti): 10 s/km in 2 mesi sono un miglioramento reale. Deriva < 5% = buona tenuta aerobica. Caldo, salite e stanchezza alzano la FC: conta la tendenza, non il singolo punto.',
   },
 });

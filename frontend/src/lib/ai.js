@@ -209,3 +209,38 @@ export function parseJson(text) {
 
 /** Strip markdown emphasis models add despite instructions. */
 export const cleanText = (t) => (t ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').trim();
+
+// --------------------------------------------------------------------- AI answers cached per data state
+/**
+ * Same data → same answer: day, last synced night, activities, range and plan goal. Reopening the app shows the
+ * last AI answer instantly instead of calling the model again; new data (a night, a run) changes the key.
+ */
+export function dataFingerprint(a) {
+  if (!a) return '';
+  const last = a.activities?.at(-1);
+  return [a.source, a.scenario ?? '', a.today, a.latestDate, a.rangeDays, a.activities?.length ?? 0, last?.id ?? '', a.plan?.goal ?? ''].join(':');
+}
+const AI_CACHE_KEY = 'bio-os-ai-v1';
+const readAICache = () => {
+  try {
+    return JSON.parse(localStorage.getItem(AI_CACHE_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+/** { text, at } or null */
+export const cachedAI = (key) => (key ? readAICache()[key] ?? null : null);
+export function storeAI(key, text) {
+  if (!key) return;
+  const now = Date.now();
+  const entries = Object.entries({ ...readAICache(), [key]: { text, at: new Date(now).toISOString() } })
+    .filter(([, v]) => now - Date.parse(v.at) < 3 * 86400000) // keep 3 days
+    .sort((x, y) => (x[1].at < y[1].at ? 1 : -1))
+    .slice(0, 60);
+  try {
+    localStorage.setItem(AI_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    /* quota: the answer just won't survive a reload */
+  }
+}
+export const aiTime = (entry) => (entry?.at ? new Date(entry.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '');
