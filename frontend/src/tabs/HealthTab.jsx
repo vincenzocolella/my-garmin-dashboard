@@ -292,7 +292,7 @@ function DailyAnsCard({ a }) {
   );
 }
 
-export function HealthTab({ a, sensitivity, onSensitivity, history }) {
+export function HealthTab({ a, history }) {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
       <SummaryCard a={a} />
@@ -303,7 +303,7 @@ export function HealthTab({ a, sensitivity, onSensitivity, history }) {
       <AnsCard a={a} />
       <LongevityCard a={a} />
       <DailyAnsCard a={a} />
-      <SymptomRadar a={a} sensitivity={sensitivity} onSensitivity={onSensitivity} history={history} />
+      <SymptomRadar a={a} history={history} />
     </div>
   );
 }

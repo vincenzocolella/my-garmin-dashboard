@@ -5,3 +5,6 @@ node_modules/
 dist/
 .garminconnect/
 deploy-files/
+
+# personal data exported from the dashboard (Impostazioni → Esporta JSON)
+garmin-dashboard-*.json

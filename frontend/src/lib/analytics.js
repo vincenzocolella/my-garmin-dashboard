@@ -475,7 +475,7 @@ export function computeAnalytics(dataset, { rangeDays: rangeIn = 30, settings = 
     avgRpe: round(mean(strengthSessions.map((a) => a.rpe)), 1),
   };
 
-  const illness = detectIllness(rows, acts, { sensitivity: settings.illnessSensitivity, today });
+  const illness = detectIllness(rows, acts, { today });
   // the symptom radar follows the selected range, with at least 30 days (episodes need context)
   const illStart = addDays(today, -(Math.max(30, rangeDays) - 1));
   const illEpisodes = illness.episodes.filter((e) => e.end >= illStart);

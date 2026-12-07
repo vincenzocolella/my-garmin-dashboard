@@ -1,13 +1,13 @@
 import { Activity, HeartCrack, History, Microscope, Stethoscope } from 'lucide-react';
 import { C, TimeChart } from '../components/charts/Charts';
 import { AIBox, Card, Kpi, Legend, TONE } from '../components/ui';
-import { EPISODE_TYPES, SENSITIVITY } from '../lib/illness';
+import { EPISODE_TYPES } from '../lib/illness';
 import { illnessText } from '../lib/insights';
 import { fmt, fmtDay, fmtH, isNum, signed } from '../lib/util';
 
 const TONE_HEX = { bad: C.crimson, warn: C.amber, info: C.cyan, good: C.emerald };
 
-function NowCard({ a, sensitivity, onSensitivity, history }) {
+function NowCard({ a, history }) {
   const il = a.illness;
   const t = il.current.today;
   const active = il.current.active;
@@ -40,14 +40,7 @@ function NowCard({ a, sensitivity, onSensitivity, history }) {
         <Kpi label="Ultimo episodio" value={il.stats.lastEpisodeAgo != null ? `${il.stats.lastEpisodeAgo} gg fa` : '—'} />
       </div>
       <div className="mt-4 border-t border-edge pt-3">
-        <div className="mb-1.5 text-[10px] uppercase tracking-[0.16em] text-gray-500">Sensibilità</div>
-        <div className="flex gap-1">
-          {Object.keys(SENSITIVITY).map((k) => (
-            <button key={k} type="button" onClick={() => onSensitivity(k)}
-              className={`flex-1 rounded-md border px-2 py-1 text-xs capitalize ${sensitivity === k ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-edge text-gray-400 hover:text-gray-200'}`}>{k}</button>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-gray-500">
+        <p className="text-[11px] text-gray-500">
           Storico: {il.stats.daysScanned} giorni analizzati{il.stats.firstDate ? ` dal ${fmtDay(il.stats.firstDate)}` : ''}.
           {history?.loading && <span className="text-amber"> Scarico lo storico… {history.done}/{history.total} blocchi</span>}
         </p>
@@ -85,7 +78,7 @@ function EpisodesCard({ a }) {
   const eps = a.illness.view.episodes;
   return (
     <Card title="Radar sintomi · episodi" subtitle={`Periodi in cui il tuo fisico stava probabilmente male · ultimi ${a.illness.view.days} giorni`} icon={HeartCrack} info="illnessEpisodes" className="lg:col-span-2">
-      {!eps.length && <p className="py-6 text-center text-sm text-gray-500">Nessun episodio nel periodo con la sensibilità attuale. Prova “alta” o un periodo più lungo (Max).</p>}
+      {!eps.length && <p className="py-6 text-center text-sm text-gray-500">Nessun episodio nel periodo. Prova un periodo più lungo (Max).</p>}
       <div className="scrollbar-thin max-h-[34rem] space-y-3 overflow-y-auto pr-1">
         {eps.map((e) => {
           const t = TONE[e.tone];
@@ -151,7 +144,7 @@ function PatternsCard({ a }) {
 }
 
 /** "Radar sintomi": illness / malaise scan, shown at the bottom of the health tab. */
-export function SymptomRadar({ a, sensitivity, onSensitivity, history }) {
+export function SymptomRadar({ a, history }) {
   return (
     <>
       <div className="flex items-center gap-3 pt-4 lg:col-span-3">
@@ -160,7 +153,7 @@ export function SymptomRadar({ a, sensitivity, onSensitivity, history }) {
         <span className="text-xs text-gray-500">periodi in cui il tuo fisico stava probabilmente male</span>
         <div className="h-px flex-1 bg-edge" />
       </div>
-      <NowCard a={a} sensitivity={sensitivity} onSensitivity={onSensitivity} history={history} />
+      <NowCard a={a} history={history} />
       <TimelineCard a={a} />
       <EpisodesCard a={a} />
       <PatternsCard a={a} />

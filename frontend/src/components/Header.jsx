@@ -16,7 +16,8 @@ function StatusPill({ status, dataset, dataSource }) {
   let title = '';
   if (status.state === 'loading') {
     dot = 'bg-amber animate-pulse';
-    label = 'Sync Garmin…';
+    label = status.note ? `Sync · ${status.note}` : dataset?.source === 'garmin' ? 'Aggiorno i dati…' : 'Sync Garmin…';
+    title = 'Mostro gli ultimi dati salvati su questo dispositivo mentre arrivano quelli nuovi';
   } else if (status.state === 'live') {
     dot = 'bg-emerald animate-pulse';
     label = `Garmin · live ${time}`;

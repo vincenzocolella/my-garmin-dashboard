@@ -2,7 +2,8 @@
 // from concordant deviations of resting HR, HRV, stress, sleep and Body Battery vs a personal baseline.
 import { clamp, diffDays, isNum, mean, round, sum } from './util';
 
-export const SENSITIVITY = { bassa: 3.4, media: 2.8, alta: 2.2 };
+/** Alarm threshold of the combined index (fixed: 2.8 balances early warnings against false alarms). */
+export const THRESHOLD = 2.8;
 
 export const EPISODE_TYPES = {
   illness: { label: 'Probabile malattia / infezione', tone: 'bad', advice: 'Stop all’intensità finché FC a riposo e HRV non tornano in baseline per 2 giorni; poi 2-3 uscite facili prima di riprendere la qualità.' },
@@ -23,8 +24,8 @@ function robust(values, minSd) {
   return { m, s: Math.max(1.4826 * mad, minSd) };
 }
 
-export function detectIllness(rows, activities, { sensitivity = 'media', today } = {}) {
-  const thr = SENSITIVITY[sensitivity] ?? SENSITIVITY.media;
+export function detectIllness(rows, activities, { today } = {}) {
+  const thr = THRESHOLD;
   const loadByDate = new Map();
   activities.forEach((a) => loadByDate.set(a.date, (loadByDate.get(a.date) ?? 0) + (a.pmcLoad ?? 0)));
   const series = rows.map((r, i) => {
@@ -164,7 +165,6 @@ export function detectIllness(rows, activities, { sensitivity = 'media', today }
   return {
     series,
     episodes,
-    sensitivity,
     threshold: thr,
     current: {
       active: Boolean(activeEpisode) || recent >= 2,

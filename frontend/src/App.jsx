@@ -49,6 +49,31 @@ function writeDaysCache(base, days) {
 const REFETCH_DAYS = 60;
 const legacyBackend = { current: false }; // old backend without those fields: don't refetch in a loop
 const needsFetch = (day, date, today) => !day || (!legacyBackend.current && !('respiration' in day) && date >= addDays(today, -REFETCH_DAYS));
+/** Last synced Garmin data on this device (days + activities), shown instantly while the backend answers. */
+function cachedDataset(base) {
+  const last = readLast(base);
+  const today = localToday();
+  const days = daysFromCache(readDaysCache(base), today);
+  return last && days.length ? { ...last, today, days, intraday: last.intraday?.date === today ? last.intraday : null } : null;
+}
+// details the browser already has: the backend can skip those Garmin calls
+const hasDetails = (a) => (a.kind === 'run' ? Array.isArray(a.laps) : a.kind === 'strength' ? a.strength?.volumeKg != null : false);
+/** Restore laps / sets the backend skipped because the browser already had them. */
+function mergeDetails(activities, previous) {
+  const prev = new Map((previous ?? []).filter(hasDetails).map((a) => [a.id, a]));
+  return activities.map((a) => {
+    const p = prev.get(a.id);
+    if (!p || hasDetails(a)) return a;
+    return a.kind === 'run' ? { ...a, laps: p.laps, decoupling: p.decoupling } : { ...a, strength: { ...(a.strength ?? {}), ...p.strength } };
+  });
+}
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('aborted', 'AbortError')); });
+});
+// network error or 502-504 = Render free tier still waking up: worth retrying; Garmin login errors are not
+const waking = (e) => [0, 502, 503, 504].includes(e.status) && !/Login Garmin|limitando/.test(e.message);
+
 const daysFromCache = (cache, today) => Object.values(cache).filter((d) => d.date >= addDays(today, -(HISTORY_DAYS - 1)) && d.date <= today).sort((x, y) => (x.date < y.date ? -1 : 1));
 
 export default function App() {
@@ -96,7 +121,10 @@ export default function App() {
       inflight.current?.abort();
       const ctrl = new AbortController();
       inflight.current = ctrl;
-      setStatus((s) => ({ ...s, state: 'loading' }));
+      setStatus((s) => ({ ...s, state: 'loading', note: '' }));
+      // show the data already on this device immediately, fresh data replaces it when it arrives
+      const offline = cachedDataset(conn.apiBase);
+      if (offline) setDataset((prev) => prev ?? offline);
       try {
         // past days never change: ask the backend only for days missing from the browser cache
         const cache = readDaysCache(conn.apiBase);
@@ -108,7 +136,22 @@ export default function App() {
             break;
           }
         }
-        const ds = await apiFetch(conn, `/telemetry?days=${fetchDays}&since=${since}${refresh ? '&refresh=true' : ''}`, { signal: ctrl.signal });
+        const last = readLast(conn.apiBase);
+        // most recent first: the backend only fetches details for the latest activities anyway
+        const known = (last?.activities ?? []).filter(hasDetails).sort((x, y) => String(y.start ?? y.date).localeCompare(String(x.start ?? x.date))).slice(0, 40).map((a) => a.id).join(',');
+        const url = `/telemetry?days=${fetchDays}&since=${since}${refresh ? '&refresh=true' : ''}${known ? `&known=${known}` : ''}`;
+        let ds;
+        for (let attempt = 1; ; attempt++) {
+          try {
+            ds = await apiFetch(conn, url, { signal: ctrl.signal });
+            break;
+          } catch (e) {
+            if (e.name === 'AbortError' || attempt >= 3 || !waking(e)) throw e;
+            setStatus((st) => ({ ...st, state: 'loading', note: `backend in avvio, nuovo tentativo ${attempt + 1}/3…` }));
+            await sleep(attempt * 6000, ctrl.signal);
+          }
+        }
+        ds.activities = mergeDetails(ds.activities ?? [], last?.activities);
         if (ds.days.length && !ds.days.some((d) => 'respiration' in d)) legacyBackend.current = true;
         ds.days.forEach((d) => (cache[d.date] = d));
         writeDaysCache(conn.apiBase, cache);
@@ -127,9 +170,6 @@ export default function App() {
         }
         setStatus({ state: 'error', error: e.message, at: new Date() });
         // offline / backend asleep: last synced Garmin data from this device, demo only if there is none
-        const last = readLast(conn.apiBase);
-        const cachedDays = daysFromCache(readDaysCache(conn.apiBase), localToday());
-        const offline = last && cachedDays.length ? { ...last, today: localToday(), days: cachedDays, intraday: last.intraday?.date === localToday() ? last.intraday : null } : null;
         setDataset((prev) => (prev && prev.source !== 'demo' ? prev : offline ?? generateDemo(scenario)));
       }
     },
@@ -200,11 +240,11 @@ export default function App() {
       dataset
         ? computeAnalytics(dataset, {
             rangeDays: range,
-            settings: { maxHr: settings.maxHr, restHr: settings.restHr, sleepNeedH: settings.sleepNeedH, illnessSensitivity: settings.illnessSensitivity, zoneSource: settings.zoneSource, age: settings.age, sex: settings.sex },
+            settings: { maxHr: settings.maxHr, restHr: settings.restHr, sleepNeedH: settings.sleepNeedH, zoneSource: settings.zoneSource, age: settings.age, sex: settings.sex },
             overrides,
           })
         : null,
-    [dataset, range, settings.maxHr, settings.restHr, settings.sleepNeedH, settings.illnessSensitivity, settings.zoneSource, settings.age, settings.sex, overrides],
+    [dataset, range, settings.maxHr, settings.restHr, settings.sleepNeedH, settings.zoneSource, settings.age, settings.sex, overrides],
   );
 
   const syncAndJudge = async () => {
@@ -246,7 +286,7 @@ export default function App() {
           <AIProvider settings={settings} analytics={analytics} backendStatus={backendStatus}>
             <ErrorBoundary>
               <JudgePanel trigger={judgeTrigger} onPersona={(p) => updateSettings({ persona: p })} ready={['live', 'demo', 'import'].includes(status.state) || (status.state === 'error' && Boolean(dataset))} />
-              {(tab === 'health' || tab === 'wellness') && <HealthTab a={analytics} sensitivity={settings.illnessSensitivity} onSensitivity={(v) => updateSettings({ illnessSensitivity: v })} history={history} />}
+              {(tab === 'health' || tab === 'wellness') && <HealthTab a={analytics} history={history} />}
               {tab === 'running' && <RunningTab a={analytics} />}
               {tab === 'strength' && <StrengthTab a={analytics} overrides={overrides} setOverrides={setOverrides} />}
             </ErrorBoundary>

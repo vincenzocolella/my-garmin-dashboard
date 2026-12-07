@@ -416,7 +416,7 @@ export function illnessText(a, persona) {
     lines.push(persona === 'sergeant' ? '• Oggi l’unico allenamento autorizzato è dormire. Se ti vedo con le ripetute ti radio io.' : '• Niente intensità finché FC a riposo e HRV non tornano in baseline per 2 giorni consecutivi.');
   } else lines.push(`• Nessun segnale attivo: ${st.healthyStreak} giorni consecutivi nella norma.`);
   lines.push('', `STORICO (ultimi ${il.view.days} giorni)`);
-  if (!episodes.length) lines.push('• Nessun episodio rilevato con la sensibilità attuale.');
+  if (!episodes.length) lines.push('• Nessun episodio rilevato nel periodo.');
   else {
     const byType = {};
     episodes.forEach((e) => (byType[e.label] = (byType[e.label] ?? 0) + 1));

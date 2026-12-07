@@ -320,7 +320,7 @@ const ITEMS = {
     ['Indice', 'Quanto i segnali di oggi si discostano dalla tua normalità (50 = soglia)', '< 35'],
     ['FC riposo vs base', 'Battiti a riposo rispetto alla mediana dei 30 giorni', '< +3 bpm'],
     ['HRV vs base', 'HRV rispetto alla mediana dei 30 giorni', 'sopra −12%'],
-    ['Sensibilità', 'Quanto deboli possono essere i segnali per essere segnalati', 'media'],
+    ['Respirazione / SpO2 notte', 'Respiro e ossigenazione durante il sonno rispetto alla tua norma (SpO2 solo con Pulse Ox attivo)', 'vicino a 0'],
   ],
   illnessTimeline: [
     ['Barre', 'Indice giornaliero: rosse = giorno anomalo, ambra = vicino alla soglia', 'grigie'],

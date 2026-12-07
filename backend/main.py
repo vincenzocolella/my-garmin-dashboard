@@ -354,7 +354,8 @@ def _activity(a: dict) -> dict:
     }
 
 
-def load_activities(start: date, end: date) -> list[dict]:
+def load_activities(start: date, end: date, known: frozenset[int] = frozenset()) -> list[dict]:
+    """`known`: activity ids whose details (laps, sets) the browser already has: not fetched again."""
     def fetch():
         raw = garmin_call(lambda g: g.get_activities_by_date(start.isoformat(), end.isoformat())) or []
         return [_activity(a) for a in raw]
@@ -362,8 +363,9 @@ def load_activities(start: date, end: date) -> list[dict]:
     acts = cached(f"activities:{start}:{end}", fetch)
 
     # Per-activity details never change once recorded -> cache for a week, fetch only the most recent ones.
-    todo = [a for a in sorted(acts, key=lambda a: a["start"] or "", reverse=True)
-            if (a["kind"] == "run" and a["duration"] >= 20 * 60) or a["kind"] == "strength"][:MAX_DETAIL_FETCH]
+    recent = [a for a in sorted(acts, key=lambda a: a["start"] or "", reverse=True)
+              if (a["kind"] == "run" and a["duration"] >= 20 * 60) or a["kind"] == "strength"][:MAX_DETAIL_FETCH]
+    todo = [a for a in recent if a["id"] not in known]
 
     def enrich(a):
         if a["kind"] == "run":
@@ -455,8 +457,11 @@ def status():
 
 
 @app.get("/api/telemetry", dependencies=[Depends(require_token)])
-def telemetry(days: int = Query(30, ge=7, le=365), refresh: bool = False, since: date | None = None):
-    """`since`: the browser already caches older days, so only days >= since (and always the last 2) are fetched."""
+def telemetry(days: int = Query(30, ge=7, le=365), refresh: bool = False, since: date | None = None,
+              known: str = Query("", max_length=4000)):
+    """`since`: the browser already caches older days, so only days >= since (and always the last 2) are fetched.
+    `known`: comma-separated activity ids whose details the browser already caches."""
+    known_ids = frozenset(int(x) for x in known.split(",") if x.strip().isdigit())
     today = today_local()
     if refresh:
         recent = tuple(f"day:{today - timedelta(i)}" for i in range(2))
@@ -465,20 +470,25 @@ def telemetry(days: int = Query(30, ge=7, le=365), refresh: bool = False, since:
     dates = [today - timedelta(i) for i in range(days - 1, -1, -1)]
     if since:
         dates = [d for d in dates if d >= since or (today - d).days <= 1]
-    with ThreadPoolExecutor(WORKERS) as ex:
-        day_rows = list(ex.map(load_day, dates))
+    # Independent Garmin reads run side by side (the first load after a cold start used to do them one after another).
     # Activities for a full year (one cheap call): the "Max" range and the wellness scan need training load
     # around older episodes, +42 days so the chronic load (CTL) is warmed up at the start of the window.
-    activities = load_activities(today - timedelta(max(days, HISTORY_DAYS) + 42), today)
+    with ThreadPoolExecutor(3) as side:
+        f_acts = side.submit(load_activities, today - timedelta(max(days, HISTORY_DAYS) + 42), today, known_ids)
+        f_intraday = side.submit(load_intraday, today)
+        f_profile = side.submit(load_profile, today)
+        with ThreadPoolExecutor(WORKERS) as ex:
+            day_rows = list(ex.map(load_day, dates))
+        activities, intraday, profile = f_acts.result(), f_intraday.result(), f_profile.result()
 
     return {
         "source": "garmin",
         "generatedAt": datetime.now(TZ).isoformat(timespec="seconds"),
         "today": today.isoformat(),
         "days": day_rows,
-        "intraday": load_intraday(today),
+        "intraday": intraday,
         "activities": activities,
-        "profile": load_profile(today),
+        "profile": profile,
     }
 
 

@@ -1,0 +1,17 @@
+# Keeps the Render free-tier backend awake: it sleeps after ~15 min without requests, and every wake-up costs
+# ~30 s plus a fresh Garmin login (refreshed tokens and caches live only in memory). /health needs no token.
+# GitHub may delay scheduled runs by a few minutes and pauses them after 60 days without commits.
+name: Keep backend awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 https://my-garmin-dashboard.onrender.com/health
