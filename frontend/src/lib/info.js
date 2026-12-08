@@ -92,7 +92,7 @@ export const INFO = {
   },
   planGates: {
     what: 'I 4 controlli del piano (settimane 9, 13, 15, 18) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
-    how: 'Settimane 9, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale; dai lap si legge la FC media degli ultimi 2-3 km e lo sforzo (se lo inserisci sull’orologio): FC ≤ 175 e sforzo ≤ 7/10 → sali di un livello, 176-178 o 8/10 → resti, > 178 o ≥ 9/10 → scendi. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
+    how: 'Settimane 9, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale e viene valutato solo dai lap, mai dallo sforzo percepito (è un numero che inserisci tu). Tre segnali: FC media degli ultimi 2-3 km, deriva cardiaca dentro il blocco (efficienza della 2ª metà rispetto alla 1ª: un sensore che legge sempre qualche battito in più o in meno si annulla) e tenuta del ritmo nell’ultimo km. Sali se sono tutti buoni (FC ≤ 173, deriva ≤ 4%, ritmo tenuto); scendi se uno è chiaramente negativo (FC ≥ 181, deriva ≥ 8% o ultimo km oltre 10 s sotto ritmo); altrimenti resti. La fascia neutra di 8 bpm esiste perché la FC ottica al polso sbaglia di ±3-5 bpm: un battito non deve cambiare il piano. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
     read: 'Se ti fermi o cammini durante un controllo, scegli direttamente C.',
   },
   planZones: {
@@ -308,7 +308,7 @@ const ITEMS = {
   ],
   planGates: [
     ['Lettera', 'Obiettivo dopo il controllo', 'una lettera più su'],
-    ['Dettaglio', 'Blocco trovato nei lap e ritmo obiettivo, FC degli ultimi km, sforzo', 'FC ≤ 175 e sforzo ≤ 7/10 al ritmo obiettivo'],
+    ['Dettaglio', 'Blocco trovato nei lap, ritmo obiettivo, FC degli ultimi km, deriva e motivo della decisione', 'FC ≤ 173 e deriva ≤ 4% al ritmo obiettivo'],
   ],
   planZones: [
     ['Ritmi', 'Passi da tenere sul Garmin per ogni tipo di lavoro', '—'],

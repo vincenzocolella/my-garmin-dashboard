@@ -93,3 +93,38 @@ describe('goals A 1:50 · B 1:54 · C 1:59 and goal-dependent paces', () => {
     expect(history.at(-1).why).toMatch(/saltate/);
   });
 });
+
+describe('checkpoints: robust to the wrist sensor, never use the self-reported effort', () => {
+  const easy = [1000, 420, 148];
+  const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-13', 15], ['2026-12-20', 16], ['2026-12-27', 17]]
+    .map(([d, km], i) => ({ id: 500 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
+  const gate = (block, extra = {}) => {
+    const laps = [easy, easy, easy, ...block, easy, easy, easy];
+    return { id: 1, kind: 'run', date: '2027-01-02', start: '2027-01-02 09:00:00', distance: 12000, duration: laps.reduce((t, l) => t + l[1], 0), hard: false, laps, ...extra };
+  };
+  const goalAfter = (block, extra) => matchPlan([...keys, gate(block, extra)], '2027-01-05').gates[0];
+  const steady = (hr) => Array.from({ length: 6 }, () => [1000, 334, hr]);
+
+  it('RPE is ignored: a 10/10 does not stop a promotion the data supports', () => {
+    expect(goalAfter(steady(168), { rpe: 10 }).newGoal).toBe('B');
+  });
+  it('one bpm does not flip the decision: 175 and 176 both stay', () => {
+    expect(goalAfter(steady(175)).newGoal).toBe('C');
+    expect(goalAfter(steady(176)).newGoal).toBe('C');
+    expect(goalAfter(steady(176)).detail).toMatch(/resti/);
+  });
+  it('a strong cardiac drift inside the block is a reason to step down', () => {
+    // promote first (week 9), then week 15 is not reached here: test the drift on the week-9 block from B by
+    // checking the decision text: HR rising 150 → 172 at the same pace = drift > 8%
+    const drifting = [[1000, 334, 150], [1000, 334, 152], [1000, 334, 155], [1000, 334, 166], [1000, 334, 170], [1000, 334, 172]];
+    const g = goalAfter(drifting);
+    expect(g.drift).toBeGreaterThanOrEqual(8);
+    expect(g.detail).toMatch(/deriva/);
+    expect(g.newGoal).toBe('C'); // down from C stays C
+  });
+  it('a fading last km is a reason to step down; without HR there is no promotion', () => {
+    const fading = [...Array.from({ length: 5 }, () => [1000, 334, 166]), [1000, 352, 168]];
+    expect(goalAfter(fading).detail).toMatch(/ultimo km/);
+    expect(goalAfter(Array.from({ length: 6 }, () => [1000, 334, null])).newGoal).toBe('C');
+  });
+});

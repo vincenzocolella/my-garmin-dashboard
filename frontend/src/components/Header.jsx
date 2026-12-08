@@ -9,8 +9,18 @@ export const TABS = [
 export const RANGES = [7, 30, 90, 'max'];
 const rangeLabel = (r) => (r === 'max' ? 'Max' : `${r}g`);
 
+/** Time of the latest measurement synced from the watch (last stress / Body Battery sample of today). */
+export function lastDataAt(dataset) {
+  const ts = [...(dataset?.intraday?.stress ?? []), ...(dataset?.intraday?.bodyBattery ?? [])].map((p) => p?.[0]).filter(Number.isFinite);
+  return ts.length ? new Date(Math.max(...ts)) : null;
+}
+const hhmm = (d) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
 function StatusPill({ status, dataset, dataSource }) {
-  const time = status.at ? status.at.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+  const time = status.at ? hhmm(status.at) : '';
+  const data = lastDataAt(dataset);
+  const today = new Date().toDateString() === data?.toDateString();
+  const dataLabel = data ? (today ? hhmm(data) : `${data.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })} ${hhmm(data)}`) : null;
   let dot = 'bg-gray-500';
   let label = 'In attesa';
   let title = '';
@@ -20,8 +30,8 @@ function StatusPill({ status, dataset, dataSource }) {
     title = 'Mostro gli ultimi dati salvati su questo dispositivo mentre arrivano quelli nuovi';
   } else if (status.state === 'live') {
     dot = 'bg-emerald animate-pulse';
-    label = `Garmin · live ${time}`;
-    title = 'Pseudo-live polling attivo tramite proxy FastAPI';
+    label = dataLabel ? `Garmin · dati delle ${dataLabel}` : 'Garmin · nessun dato di oggi';
+    title = `Ultima misura sincronizzata dall’orologio a Garmin Connect${dataLabel ? ` (${dataLabel})` : ': apri Garmin Connect sul telefono per sincronizzare'} · app aggiornata alle ${time}, controllo ogni pochi minuti`;
   } else if (status.state === 'error') {
     dot = 'bg-crimson';
     label = dataset?.source === 'demo' && dataSource === 'garmin' ? 'Offline · dati demo' : 'Errore sync';

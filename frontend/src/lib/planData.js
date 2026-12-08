@@ -37,7 +37,7 @@ export const TRAINING_PLAN = [
         run("w8r2", "Long Run", "Lungo con ritmo", "17 km: 12 km facili → 5 km a {RP+4}/km. Gel ai minuti 30, 60 e 90.", 17, "6:45–7:30/km → {RP+4}/km", "≤ 153 → ≤ 172"),
       ] },
       { week: 9, tag: "SCARICO + CONTROLLO", runs: [
-        run("w9r1", "Tempo", "Controllo ritmo gara", "12 km: 3 km facili → 6 km a {RP}/km (ritmo dell’obiettivo attuale) → 3 km facili. Gel al minuto 30. Esito (FC e sforzo negli ultimi 2 km del blocco): FC ≤ 175 e ≤ 7/10 → sali di un obiettivo · FC 176–178 o 8/10 → resta · FC > 178 o ≥ 9/10 → scendi di uno.", 12, "{RP}/km nel blocco", "controllo ≤ 175"),
+        run("w9r1", "Tempo", "Controllo ritmo gara", "12 km: 3 km facili → 6 km a {RP}/km (ritmo dell’obiettivo attuale) → 3 km facili. Gel al minuto 30. Esito, calcolato dai lap (FC degli ultimi 2 km, deriva cardiaca e ritmo del blocco): FC finale ≤ 173, deriva ≤ 4% e ritmo tenuto → sali di un obiettivo · FC ≥ 181, deriva ≥ 8% o ultimo km sotto ritmo → scendi di uno · altrimenti resti.", 12, "{RP}/km nel blocco", "≤ 173 per salire"),
       ] },
     ]
   },
@@ -62,7 +62,7 @@ export const TRAINING_PLAN = [
       ] },
       { week: 15, runs: [
         run("w15r1", "Tempo", "Tempo 25 min", "10 km: 2 km facili → 25 min a {T}/km → facile.", 10, "{T-3}–{T+2}/km nel blocco", "172–180 nel blocco", true),
-        run("w15r2", "Long Run", "SIMULATORE 1 (20 km)", "20 km: 10 km facili → 10 km a {RP}/km. Stessa colazione e stessi gel della gara (minuti 30, 60, 90). Annota FC e sforzo (1–10) agli ultimi 3 km: FC ≤ 175 e ≤ 7/10 → sali di un obiettivo · FC 176–178 o 8/10 → resta · FC > 178 o ≥ 9/10 → scendi di uno.", 20, "6:45–7:30/km → {RP}/km", "≤ 153 → ≤ 175"),
+        run("w15r2", "Long Run", "SIMULATORE 1 (20 km)", "20 km: 10 km facili → 10 km a {RP}/km. Stessa colazione e stessi gel della gara (minuti 30, 60, 90). Esito dai lap (ultimi 3 km e deriva del blocco): FC finale ≤ 173, deriva ≤ 4% e ritmo tenuto → sali di un obiettivo · FC ≥ 181, deriva ≥ 8% o ultimo km sotto ritmo → scendi di uno · altrimenti resti.", 20, "6:45–7:30/km → {RP}/km", "≤ 153 → ≤ 175"),
       ] },
       { week: 16, runs: [
         run("w16r1", "Speed", "Ripetute da 800", "9 km: 2 km facili → 6 × 800 m a {I-3}/km (recupero 400 m di trotto) → facile.", 9, "{I-3}–{I+2}/km nelle ripetute", "leggila a fine ripetuta", true),
@@ -77,7 +77,7 @@ export const TRAINING_PLAN = [
       ] },
       { week: 18, runs: [
         run("w18r1", "Tempo", "Soglia lunga", "10 km: 2 km facili → 2 × 12 min a {T}/km (recupero 3 min di trotto) → facile.", 10, "{T-3}–{T+2}/km nei blocchi", "172–180 nei blocchi", true),
-        run("w18r2", "Long Run", "SIMULATORE 2 (20 km, picco)", "20 km: 8 km facili → 12 km a {RP}/km. Colazione e gel come in gara. È la prova finale: FC ≤ 175 e sforzo ≤ 7/10 agli ultimi 3 km → sali di un obiettivo (o confermi l’A) · FC 176–178 → resta · oltre → scendi di uno. Se arrivi stanco, riduci il blocco a 8 km.", 20, "6:45–7:30/km → {RP}/km", "≤ 153 → ≤ 175"),
+        run("w18r2", "Long Run", "SIMULATORE 2 (20 km, picco)", "20 km: 8 km facili → 12 km a {RP}/km. Colazione e gel come in gara. È la prova finale, valutata dai lap: FC finale ≤ 173, deriva ≤ 4% e ritmo tenuto → sali di un obiettivo · FC ≥ 181, deriva ≥ 8% o ultimo km sotto ritmo → scendi di uno · altrimenti resti. Se arrivi stanco, riduci il blocco a 8 km.", 20, "6:45–7:30/km → {RP}/km", "≤ 153 → ≤ 175"),
       ] },
       { week: 19, runs: [
         run("w19r1", "Tempo", "2 × 4 km a ritmo gara", "11 km: 2 km facili → 2 × 4 km a {RP}/km (recupero 3 min di trotto) → facile.", 11, "{RP}/km nei blocchi", "≤ 175 nei blocchi", true),
@@ -173,10 +173,10 @@ export const PASSAGES = [
 
 export const GATES = [
   // step: the block is run at the current goal's pace; up / stay / down one level. abs: the 10 km test sets the goal.
-  { when: "Sett. 9 · 6 km a ritmo obiettivo (in 12 km)", kind: "step", a: "FC ≤ 175 e sforzo ≤ 7/10", b: "FC 176–178 o 8/10", c: "FC > 178 o ≥ 9/10" },
+  { when: "Sett. 9 · 6 km a ritmo obiettivo (in 12 km)", kind: "step", a: "FC finale ≤ 173, deriva ≤ 4%, ritmo tenuto", b: "nessun margine chiaro né cedimento", c: "FC ≥ 181, deriva ≥ 8% o ritmo che cala" },
   { when: "Sett. 13 · test 10 km", kind: "abs", a: "≤ 49:30", b: "49:31–51:30", c: "oltre 51:30" },
-  { when: "Sett. 15 · 10 km a ritmo obiettivo (in 20 km)", kind: "step", a: "FC ≤ 175 e ≤ 7/10 agli ultimi 3 km", b: "FC 176–178 o 8/10", c: "FC > 178 o ≥ 9/10" },
-  { when: "Sett. 18 · 12 km a ritmo obiettivo (in 20 km)", kind: "step", a: "FC ≤ 175 e ≤ 7/10 agli ultimi 3 km", b: "FC 176–178 o 8/10", c: "FC > 178 o ≥ 9/10" },
+  { when: "Sett. 15 · 10 km a ritmo obiettivo (in 20 km)", kind: "step", a: "FC ultimi 3 km ≤ 173, deriva ≤ 4%, ritmo tenuto", b: "nessun margine chiaro né cedimento", c: "FC ≥ 181, deriva ≥ 8% o ritmo che cala" },
+  { when: "Sett. 18 · 12 km a ritmo obiettivo (in 20 km)", kind: "step", a: "FC ultimi 3 km ≤ 173, deriva ≤ 4%, ritmo tenuto", b: "nessun margine chiaro né cedimento", c: "FC ≥ 181, deriva ≥ 8% o ritmo che cala" },
 ];
 
 export const PACE_TABLE = [

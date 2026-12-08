@@ -84,7 +84,7 @@ export function findings(a) {
       add({ id: `win-${w.from}`, area: 'stress', sev: 1, fact: `${w.label.toLowerCase()} tra le ${intr.rows[w.from].label} e le ${intr.rows[w.to].label}`, advice: w.label.includes('post') ? 'pasto con meno carboidrati raffinati + 10’ di camminata dopo pranzo' : 'stacca da lavoro/schermi dopo le 21:00, 10’ di downregulation', jab: 'Lo stress non sparisce perché lo ignori.', longTerm: 'picchi ripetuti nello stesso orario indicano un pattern comportamentale correggibile' });
   }
   if (isNum(L.bbMax) && L.bbMax < 50)
-    add({ id: 'bb', area: 'stress', sev: 2, fact: `Body Battery massima oggi ${L.bbMax}/100`, advice: 'giornata a bassa richiesta: sposta la qualità a domani', jab: 'Batteria al 40% e pretendi prestazioni da 100%.', longTerm: 'ricariche notturne insufficienti ripetute = fatica cumulativa' });
+    add({ id: 'bb', area: 'stress', sev: 2, fact: `Body Battery massima oggi ${L.bbMax}/100`, advice: 'giornata a bassa richiesta: sposta la qualità a domani', jab: 'Batteria in riserva e pretendi prestazioni da 100%.', longTerm: 'ricariche notturne insufficienti ripetute = fatica cumulativa' });
 
   const p = a.pmc.latest;
   if (p) {
@@ -263,8 +263,8 @@ export function nextSession(a) {
   const lastLeg = lastOf(a, (x) => x.kind === 'strength' && ['Lower', 'Full Body'].includes(x.strength?.focus));
   const since = (x) => (x ? diffDays(a.today, x.date) : 99);
   const easy = paces ? `${fmtPace(paces.easy[0])}-${fmtPace(paces.easy[1])}/km` : `FC < ${z.z2Top} bpm`;
-  if (r < 50 || risk >= 60 || a.illness?.current?.active) return { title: 'Riposo o mobilità 20-30’', why: a.illness?.current?.active ? 'segnali di malessere in corso' : `readiness ${r}, rischio overtraining ${risk}/100`, kind: 'rest' };
-  if (r < 68 || tsb < -20) return { title: `Easy run 40-50’ in Z2 (${easy}, FC < ${z.z2Top})`, why: `readiness ${r}, TSB ${fmt(tsb, 1)}`, kind: 'easy' };
+  if (r < 50 || risk >= 60 || a.illness?.current?.active) return { title: 'Riposo o mobilità 20-30’', why: a.illness?.current?.active ? 'segnali di malessere in corso' : `readiness ${r}, rischio overtraining ${risk}/100`, plain: a.illness?.current?.active ? 'il corpo sta combattendo qualcosa, l’allenamento può aspettare' : 'recupero basso e fatica accumulata: oggi si guadagna riposando', kind: 'rest' };
+  if (r < 68 || tsb < -20) return { title: `Easy run 40-50’ in Z2 (${easy}, FC < ${z.z2Top})`, why: `readiness ${r}, TSB ${fmt(tsb, 1)}`, plain: 'recupero ridotto o fatica alta: oggi solo base aerobica, niente intensità', kind: 'easy' };
   if (since(lastLeg) <= 1) return { title: `Easy run 45’ (${easy}) oppure forza upper body`, why: `leg day ${since(lastLeg) === 0 ? 'oggi' : 'ieri'}: niente qualità per 48 h`, kind: 'easy' };
   // while the half-marathon plan runs, the next session is the plan's, not a generic one
   if (a.plan && a.today >= PLAN_START && a.today <= RACE_DATE) {
@@ -275,7 +275,7 @@ export function nextSession(a) {
     return { title: 'Riposo, oppure corsa libera facile ≤ 45’ in Z2', why: `le sessioni del piano della settimana ${a.plan.weekNo} sono coperte`, kind: 'easy' };
   }
   if (since(lastHard) >= 3 && r >= 75)
-    return { title: paces ? `Qualità: 5×1000 m a ${fmtPace(paces.tenK)}/km, rec 2’ jog` : `Qualità: 5×4’ in Z4 (${z.z3Top}-${z.threshold} bpm), rec 2’`, why: `ultima seduta dura ${since(lastHard)} giorni fa, readiness ${r}`, kind: 'quality' };
+    return { title: paces ? `Qualità: 5×1000 m a ${fmtPace(paces.tenK)}/km, rec 2’ jog` : `Qualità: 5×4’ in Z4 (${z.z3Top}-${z.threshold} bpm), rec 2’`, why: `ultima seduta dura ${since(lastHard)} giorni fa, readiness ${r}`, plain: 'sei recuperato e l’ultima seduta dura è abbastanza lontana', kind: 'quality' };
   if (since(lastLong) >= 6) {
     const longest = Math.max(0, ...a.activities.filter((x) => x.kind === 'run' && diffDays(a.today, x.date) < 28).map((x) => x.distance / 1000));
     const km = Math.round(Math.min(tsb > 15 ? longest * 0.75 || 10 : longest * 1.1 || 12, 22)); // no progression while tapering
@@ -284,12 +284,88 @@ export function nextSession(a) {
   return { title: `Easy 45’ (${easy}) + 6 allunghi da 20”`, why: 'mantenimento tra due sedute chiave', kind: 'easy' };
 }
 
+// --------------------------------------------------------------------- AI Life & Body Judge (heuristic)
+// Analysis, not a list of values: what each signal means, how they connect, what to change.
+const MEANING = {
+  hrv: (x) => (x.sev ? 'il sistema nervoso è sotto la sua normalità: stai recuperando meno di quanto spendi' : 'il sistema nervoso è sopra la sua normalità: stai assorbendo bene il lavoro'),
+  rhr: () => 'il battito a riposo è salito: spesso è il primo segnale di stanchezza accumulata, poca idratazione o un malanno in arrivo',
+  sleepdebt: () => 'dormi meno di quanto ti serve e il debito si accumula giorno dopo giorno',
+  sleepeff: () => 'il sonno è frammentato: il tempo a letto non si trasforma tutto in recupero',
+  deep: () => 'c’è poco sonno profondo, la fase in cui il fisico si ripara',
+  night: () => 'la notte non ha ricaricato: hai dormito, ma il sistema nervoso è rimasto in allerta',
+  win: () => 'ci sono momenti di stress che si ripetono nella giornata',
+  bb: () => 'sei partito con la batteria bassa: la giornata va gestita, non spinta',
+  tsb: (x) => (x.sev >= 3 ? 'la fatica accumulata ha superato la soglia utile: da qui in poi si rischia senza guadagnare' : x.sev === 1 ? 'sei fresco, ma la forma di fondo sta calando per mancanza di stimolo' : 'il carico è nella zona che costruisce forma'),
+  acwr: (x) => (x.fact.includes('sotto') ? 'stai caricando meno del solito: va bene solo se è uno scarico voluto' : x.fact.includes('toccato') ? 'di recente c’è stato un picco di carico che lascia strascichi per qualche settimana' : 'l’ultima settimana è cresciuta troppo in fretta rispetto alle precedenti'),
+  ramp: () => 'la forma sta salendo troppo in fretta per essere solida',
+  easyhard: () => 'le uscite facili sono troppo veloci: accumuli fatica senza costruire la base',
+  polar: (x) => (x.sev ? 'c’è troppa zona grigia: né abbastanza facile per costruire, né abbastanza duro per migliorare' : 'la distribuzione dell’intensità è quella giusta'),
+  ef: (x) => (x.sev ? 'a parità di battiti vai più piano: c’è fatica di fondo che sta frenando i progressi' : 'vai più veloce a parità di battiti: la base aerobica sta migliorando davvero'),
+  decoupling: () => 'nella seconda metà delle corse il cuore deriva: la tenuta è il punto da costruire, proprio quello che serve sulla mezza',
+  conflict: () => 'i giorni di gambe pesanti cadono troppo vicino alle corse importanti',
+  strfreq: () => 'la forza è quasi assente, ed è la protezione più economica contro gli infortuni',
+};
+const meaningOf = (x) => (MEANING[x.id.startsWith('win-') ? 'win' : x.id] ?? (() => x.fact))(x);
+
+/** The cause behind the numbers, in one sentence. */
+function diagnosis(a) {
+  const r = a.readiness;
+  const p = a.pmc.latest;
+  if (a.illness?.current?.active) return 'Il corpo mostra i segnali di un malessere: adesso è la priorità su tutto il resto, allenamento compreso.';
+  const recoveryLow = (r.autonomic ?? 75) < 60 || (r.hrv7Z ?? 0) <= -1;
+  const loadHigh = (p?.acwr ?? 1) > 1.3 || (p?.tsb ?? 0) < -20 || (a.pmc.load7 ?? 0) > (a.pmc.load28avg7 ?? 0) * 1.3;
+  const lifeStress = (a.sleep.debt7 ?? 0) >= 3 || (r.stress ?? 75) < 60 || (a.sleep.bedtimeSdMin ?? 0) > 60;
+  const planOn = a.plan && a.today >= PLAN_START && a.today <= RACE_DATE;
+  const inconsistent = planOn ? (a.plan.adherence ?? 100) < 65 : (a.race.weeklyKm ?? 30) < 15;
+  if (recoveryLow && loadHigh) return 'Il recupero sta calando e la causa principale è l’allenamento: stai caricando più di quanto riesci ad assorbire.';
+  if (recoveryLow && lifeStress) return 'Il recupero sta calando ma l’allenamento non è aumentato: la fatica viene da fuori, soprattutto da sonno e stress della giornata.';
+  if (recoveryLow) return 'Il recupero sta calando senza una causa evidente nei dati: stress, alimentazione o un malanno in arrivo sono i primi sospettati.';
+  if (inconsistent) return 'Il fisico è fresco e risponde bene: il limite adesso non è il recupero, è la costanza degli allenamenti.';
+  if (loadHigh) return 'Stai spingendo forte e per ora il corpo regge: è il momento di consolidare, non di aggiungere.';
+  return 'Recupero e carico sono in equilibrio: stai lavorando nella zona giusta, il compito è non rompere questo equilibrio.';
+}
+
+const JUDGE_OPEN = {
+  quant: (a) => `ANALISI · ${a.latestDate}`,
+  sergeant: (a, worst) => openers.sergeant(a, worst),
+  strategist: () => 'Visione d’insieme',
+};
+
 export function judgeText(a, persona) {
   const f = findings(a);
   const worst = Math.max(0, ...f.map((x) => x.sev));
+  const bad = f.filter((x) => x.sev >= 1).slice(0, 3);
+  const recoveryLow = (a.readiness.autonomic ?? 75) < 60 || (a.readiness.hrv7Z ?? 0) <= -1 || a.illness?.current?.active;
+  // a load "in the productive zone" is not good news while recovery is falling
+  const good = f.filter((x) => x.sev === 0 && !(recoveryLow && ['tsb', 'acwr'].includes(x.id))).slice(0, 2);
   const n = nextSession(a);
-  const footer = persona === 'sergeant' ? `ORDINE DEL GIORNO: ${n.title}. Motivo: ${n.why}. Esegui.` : persona === 'quant' ? `Sessione consigliata: ${n.title} [${n.why}]. Rischio overtraining stimato: ${overtrainingRisk(a)}/100.` : `Prossimo passo: ${n.title} (${n.why}). Proteggi il sonno: è il moltiplicatore di tutto il resto.`;
-  return render(f.slice(0, 7), persona, openers[persona](a, worst), footer);
+  const planOn = a.plan && a.today >= PLAN_START && a.today <= RACE_DATE;
+  const flavor = (x) => (persona === 'sergeant' ? ` ${x.jab}` : persona === 'strategist' && x.longTerm ? ` Nel lungo periodo: ${x.longTerm}.` : '');
+  const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
+  const lines = [JUDGE_OPEN[persona]?.(a, worst) ?? JUDGE_OPEN.quant(a), '', diagnosis(a)];
+
+  lines.push('', 'IL QUADRO');
+  if (bad.length) bad.forEach((x) => lines.push(`• ${cap(meaningOf(x))}.${flavor(x)}`));
+  else lines.push('• Nessun segnale fuori posto: sonno, recupero e carico raccontano la stessa storia.');
+  if (planOn) {
+    const p = a.plan;
+    const key = p.current.sessions.find((s) => !s.optional);
+    lines.push(`• Piano mezza: ${(p.adherence ?? 100) < 65 ? 'troppe uscite chiave saltate per un obiettivo ambizioso, la regolarità vale più di qualsiasi ritmo' : 'stai seguendo il piano con regolarità'}${key?.state === 'done' ? ', e la chiave di questa settimana è già fatta' : ''}. Obiettivo attuale ${p.goal}.`);
+  }
+
+  lines.push('', 'COSA FUNZIONA');
+  const positives = good.map((x) => cap(meaningOf(x)));
+  if ((a.readiness.score ?? 0) >= 65 && !bad.some((x) => x.area === 'recovery')) positives.push('Il recupero di base è solido: il corpo risponde quando lo chiami');
+  if (!a.strength.conflicts.length) positives.push('Pesi e corsa non si pestano i piedi');
+  (positives.length ? positives : [recoveryLow ? 'Poco, al momento: prima va ritrovato l’equilibrio tra carico e recupero' : 'Poco, al momento: i segnali positivi arriveranno con qualche settimana regolare']).slice(0, 2).forEach((t) => lines.push(`• ${t}.`));
+
+  lines.push('', 'COSA CAMBIEREI');
+  const advice = [...new Set(bad.map((x) => x.advice))].slice(0, 3);
+  (advice.length ? advice : ['niente di sostanziale: mantieni orari di sonno e progressione attuali']).forEach((t) => lines.push(`• ${cap(t)}.`));
+
+  const why = n.plain ?? n.why;
+  lines.push('', persona === 'sergeant' ? `ORDINE DEL GIORNO: ${n.title}. ${cap(why)}. Esegui.` : `OGGI\n• ${n.title}: ${why}.`);
+  return lines.join('\n');
 }
 
 export function sessionCritique(a, run) {
