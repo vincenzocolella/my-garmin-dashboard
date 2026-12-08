@@ -28,16 +28,16 @@ export const TRAINING_PLAN = [
       { week: 6, runs: [
         run("w6r1", "Long Run", "Lungo progressivo e gel", "15 km: 11 km facili → 4 km a 5:50/km. Prova il fueling: gel ai minuti 30, 60 e 90, ognuno con acqua.", 15, "6:45–7:30/km → 5:50/km", "≤ 153 → ≤ 168"),
       ] },
-      { week: 7, runs: [
-        run("w7r1", "Tempo", "Tempo spezzato", "9 km: 2 km facili → 3 × 8 min a {T}/km (recupero 2 min di trotto) → facile.", 9, "{T-3}–{T+2}/km nei blocchi", "172–180 nei blocchi", true),
-        run("w7r2", "Long Run", "Lungo con ritmo", "16 km: 12 km facili → 4 km a 5:45/km. Gel ai minuti 30, 60 e 90.", 16, "6:45–7:30/km → 5:45/km", "≤ 153 → ≤ 170"),
+      { week: 7, tag: "SCARICO + CONTROLLO", runs: [
+        run("w7r1", "Tempo", "Controllo ritmo gara", "12 km: 3 km facili → 6 km a {RP}/km (ritmo dell’obiettivo attuale) → 3 km facili. Gel al minuto 30. Esito dai lap, con la FC media degli ultimi 2 km del blocco: FC ≤ 173 → sali di un obiettivo · 174–180 → resti · ≥ 181 → scendi di uno (lo sforzo percepito non conta).", 12, "{RP}/km nel blocco", "≤ 173 per salire"),
       ] },
       { week: 8, tag: "FESTE: FLESSIBILE", runs: [
         run("w8r1", "Speed", "Fartlek 1 min/1 min", "8 km: 3 km facili → 8 × 1 min a 5:00/km con 1 min facile in mezzo → facile fino a 8 km.", 8, "≈ 5:00/km nelle ripetute", "leggila a fine ripetuta", true),
         run("w8r2", "Long Run", "Lungo con ritmo", "17 km: 12 km facili → 5 km a {RP+4}/km. Gel ai minuti 30, 60 e 90.", 17, "6:45–7:30/km → {RP+4}/km", "≤ 153 → ≤ 172"),
       ] },
-      { week: 9, tag: "SCARICO + CONTROLLO", runs: [
-        run("w9r1", "Tempo", "Controllo ritmo gara", "12 km: 3 km facili → 6 km a {RP}/km (ritmo dell’obiettivo attuale) → 3 km facili. Gel al minuto 30. Esito dai lap, con la FC media degli ultimi 2 km del blocco: FC ≤ 173 → sali di un obiettivo · 174–180 → resti · ≥ 181 → scendi di uno (lo sforzo percepito non conta).", 12, "{RP}/km nel blocco", "≤ 173 per salire"),
+      { week: 9, runs: [
+        run("w9r1", "Tempo", "Tempo spezzato", "9 km: 2 km facili → 3 × 8 min a {T}/km (recupero 2 min di trotto) → facile.", 9, "{T-3}–{T+2}/km nei blocchi", "172–180 nei blocchi", true),
+        run("w9r2", "Long Run", "Lungo con ritmo", "16 km: 12 km facili → 4 km a 5:45/km. Gel ai minuti 30, 60 e 90.", 16, "6:45–7:30/km → 5:45/km", "≤ 153 → ≤ 170"),
       ] },
     ]
   },
@@ -110,11 +110,11 @@ const RUN_INFO = {
   w4r2: { zones: [{ z: "Z2", what: "11 km" }, { z: "Z3", what: "ultimi 3 km a 6:00" }], why: "Finire più veloce abitua le gambe a spingere da stanche." },
   w5r1: { zones: [{ z: "Z2", what: "10 km" }, { z: "Z5", what: "4 allunghi da 20 s" }], why: "Settimana di scarico: gambe fresche e allunghi per restare brillante." },
   w6r1: { zones: [{ z: "Z2", what: "11 km" }, { z: "Z3–Z4", what: "ultimi 4 km a 5:50" }], why: "Prova insieme finale veloce e gel, i due punti deboli della mezza." },
-  w7r1: { zones: [{ z: "Z2", what: "riscaldamento e resto" }, { z: "Z4", what: "3 × 8 min a {T}" }], why: "Più minuti a soglia in blocchi brevi, con meno fatica." },
-  w7r2: { zones: [{ z: "Z2", what: "12 km" }, { z: "Z3–Z4", what: "ultimi 4 km a 5:45" }], why: "Spingere a gambe già stanche: è il tuo punto debole." },
+  w9r1: { zones: [{ z: "Z2", what: "riscaldamento e resto" }, { z: "Z4", what: "3 × 8 min a {T}" }], why: "Più minuti a soglia in blocchi brevi, con meno fatica." },
+  w9r2: { zones: [{ z: "Z2", what: "12 km" }, { z: "Z3–Z4", what: "ultimi 4 km a 5:45" }], why: "Spingere a gambe già stanche: è il tuo punto debole." },
   w8r1: { zones: [{ z: "Z2", what: "riscaldamento e resto" }, { z: "Z5", what: "8 × 1 min a 5:00" }], why: "Ripetute brevi per mantenere velocità e meccanica di corsa." },
   w8r2: { zones: [{ z: "Z2", what: "12 km" }, { z: "Z4", what: "ultimi 5 km a {RP+4}" }], why: "Il blocco veloce cresce: 5 km ormai vicini al ritmo gara." },
-  w9r1: { zones: [{ z: "Z2", what: "3 km iniziali e 3 km finali" }, { z: "Z4", what: "6 km a {RP}" }], why: "Primo controllo: capisci se il ritmo dell’obiettivo attuale è sostenibile; se sì, sali di livello." },
+  w7r1: { zones: [{ z: "Z2", what: "3 km iniziali e 3 km finali" }, { z: "Z4", what: "6 km a {RP}" }], why: "Primo controllo: capisci se il ritmo dell’obiettivo attuale è sostenibile; se sì, sali di livello." },
   w10r1: { zones: [{ z: "Z2", what: "12 km" }, { z: "Z4", what: "6 km a {RP+2}" }], why: "Il blocco a ritmo gara si allunga: allena la resistenza dopo i 12 km." },
   w11r1: { zones: [{ z: "Z2", what: "riscaldamento e resto" }, { z: "Z4", what: "2 × 15 min a {T}" }], why: "Trenta minuti a soglia in due blocchi: alzano il ritmo che reggi a lungo." },
   w11r2: { zones: [{ z: "Z2", what: "16 km con gel" }], why: "Settimana di accumulo: chilometri facili e prova dei gel, senza ritmi." },
@@ -173,7 +173,7 @@ export const PASSAGES = [
 
 export const GATES = [
   // step: the block is run at the current goal's pace; up / stay / down one level. abs: the 10 km test sets the goal.
-  { when: "Sett. 9 · 6 km a ritmo obiettivo (in 12 km)", kind: "step", a: "FC finale ≤ 173", b: "FC 174–180", c: "FC ≥ 181" },
+  { when: "Sett. 7 · 6 km a ritmo obiettivo (in 12 km)", kind: "step", a: "FC finale ≤ 173", b: "FC 174–180", c: "FC ≥ 181" },
   { when: "Sett. 13 · test 10 km", kind: "abs", a: "≤ 49:30", b: "49:31–51:30", c: "oltre 51:30" },
   { when: "Sett. 15 · 10 km a ritmo obiettivo (in 20 km)", kind: "step", a: "FC ultimi 3 km ≤ 173", b: "FC 174–180", c: "FC ≥ 181" },
   { when: "Sett. 18 · 12 km a ritmo obiettivo (in 20 km)", kind: "step", a: "FC ultimi 3 km ≤ 173", b: "FC 174–180", c: "FC ≥ 181" },

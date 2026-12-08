@@ -36,13 +36,13 @@ describe('efficiency and checkpoints use the equivalent pace', () => {
     expect(Math.abs(hilly.ef / flat.ef - 1)).toBeLessThan(0.02);
   });
   it('a checkpoint block run uphill can still promote', () => {
-    // week 9 checkpoint: 6 km at the C pace 5:36 → uphill at 6:20 raw ≈ 5:14 flat-equivalent, HR 170
+    // week 7 checkpoint: 6 km at the C pace 5:36 → uphill at 6:20 raw ≈ 5:14 flat-equivalent, HR 170
     const easy = [1000, 420, 148, 0, 0];
     const laps = [easy, easy, easy, ...Array.from({ length: 6 }, () => [1000, 380, 170, 40, 10]), easy, easy, easy];
-    const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-13', 15], ['2026-12-20', 16], ['2026-12-27', 17]]
+    const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-13', 15]]
       .map(([d, km], i) => ({ id: 100 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
-    const gate = { id: 1, kind: 'run', date: '2027-01-02', start: '2027-01-02 09:00:00', distance: 12000, duration: laps.reduce((t, l) => t + l[1], 0), hard: false, laps, weather: { tempC: 8 } };
-    const { gates } = matchPlan([...keys, gate], '2027-01-05');
+    const gate = { id: 1, kind: 'run', date: '2026-12-19', start: '2026-12-19 09:00:00', distance: 12000, duration: laps.reduce((t, l) => t + l[1], 0), hard: false, laps, weather: { tempC: 8 } };
+    const { gates } = matchPlan([...keys, gate], '2026-12-22');
     expect(gates[0].newGoal).toBe('B');
     expect(gates[0].detail).toMatch(/in piano/);
   });

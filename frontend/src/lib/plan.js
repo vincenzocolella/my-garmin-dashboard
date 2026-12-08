@@ -8,7 +8,7 @@ export { PLAN_START, RACE_DATE };
 
 export const RULES = [
   { title: '1 uscita chiave a settimana', text: 'Il lungo. La seconda uscita, una qualità breve, è facoltativa e capita a settimane alterne: circa 6 uscite al mese. Saltarla non compromette il piano.' },
-  { title: 'Obiettivi A 1:50 · B 1:54 · C 1:59', text: 'Si parte dalla C: i blocchi a ritmo gara, la soglia e le ripetute usano i ritmi dell’obiettivo attuale. Ai controlli delle settimane 9, 15 e 18, con la FC media degli ultimi km del blocco: ≤ 173 sali di un livello, 174–180 resti, ≥ 181 scendi. La fascia neutra di 7 bpm assorbe l’errore del sensore al polso e lo sforzo percepito non conta. Il test 10 km della settimana 13 fissa l’obiettivo direttamente.' },
+  { title: 'Obiettivi A 1:50 · B 1:54 · C 1:59', text: 'Si parte dalla C: i blocchi a ritmo gara, la soglia e le ripetute usano i ritmi dell’obiettivo attuale. Ai controlli delle settimane 7, 15 e 18, con la FC media degli ultimi km del blocco: ≤ 173 sali di un livello, 174–180 resti, ≥ 181 scendi. La fascia neutra di 7 bpm assorbe l’errore del sensore al polso e lo sforzo percepito non conta. Il test 10 km della settimana 13 fissa l’obiettivo direttamente.' },
   { title: 'Se salti un’uscita chiave', text: 'Puoi recuperarla fino al mercoledì successivo, altrimenti ripeti la settimana. Se ne salti due di fila, scendi di un obiettivo.' },
   { title: 'Il lavoro che conta è dentro i lunghi', text: 'Blocchi a ritmo gara da 4 → 6 → 8 → 10 → 12 km: allenano la resistenza che ti è mancata nella mezza (calo ai km 17–20).' },
   { title: 'Pesi', text: 'Li gestisci tu. Unico vincolo di calendario: niente gambe pesanti nelle 48 ore prima delle uscite chiave.' },
@@ -300,7 +300,7 @@ export function matchPlan(activities, today) {
 
 // --------------------------------------------------------------------- checkpoints
 const GATE_DEFS = [
-  { runId: 'w9r1', kind: 'hr', blockKm: 6, lastKm: 2 },
+  { runId: 'w7r1', kind: 'hr', blockKm: 6, lastKm: 2 }, // week 7 (14-20 Dec): before the holidays
   { runId: 'w13r1', kind: 'time10k' },
   { runId: 'w15r2', kind: 'hr', blockKm: 10, lastKm: 3 },
   { runId: 'w18r2', kind: 'hr', blockKm: 12, lastKm: 3 },

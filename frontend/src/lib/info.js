@@ -91,8 +91,8 @@ export const INFO = {
     read: '✓ verde = rispettato, ambra = da correggere. Se la chiave non è ancora fatta, viene prima di tutto.',
   },
   planGates: {
-    what: 'I 4 controlli del piano (settimane 9, 13, 15, 18) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
-    how: 'Settimane 9, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale e dai lap si legge la FC media degli ultimi 2-3 km: ≤ 173 → sali di un livello, 174–180 → resti, ≥ 181 → scendi. La fascia neutra di 7 bpm esiste perché la FC ottica al polso sbaglia di qualche battito: un battito non deve cambiare il piano. Lo sforzo percepito non conta, perché è un numero che inserisci tu. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
+    what: 'I 4 controlli del piano (settimane 7, 13, 15, 18) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
+    how: 'Settimane 7, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale e dai lap si legge la FC media degli ultimi 2-3 km: ≤ 173 → sali di un livello, 174–180 → resti, ≥ 181 → scendi. La fascia neutra di 7 bpm esiste perché la FC ottica al polso sbaglia di qualche battito: un battito non deve cambiare il piano. Lo sforzo percepito non conta, perché è un numero che inserisci tu. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
     read: 'Se ti fermi o cammini durante un controllo, scegli direttamente C.',
   },
   planZones: {

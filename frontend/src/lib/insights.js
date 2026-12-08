@@ -554,7 +554,7 @@ export function extraCardInsights(a) {
     planWeek: key ? { text: `${key.title}: ${key.state === 'done' ? 'fatta ✓' : key.state === 'partial' ? 'fatta in parte' : 'da fare'}. ${p.optionalAdvice ? p.optionalAdvice.text : ''}`, tone: key.state === 'done' ? 'good' : 'info' } : { text: 'Nessuna uscita in programma.', tone: 'info' },
     planGates: (() => {
       const g = [...p.gates].reverse().find((x) => x.grade);
-      return g ? { text: `Ultimo controllo (sett. ${g.week}): ${g.grade}. ${g.detail}.`, tone: g.grade === 'A' ? 'good' : g.grade === 'B' ? 'warn' : 'bad' } : { text: 'Nessun controllo ancora eseguito: il primo è in settimana 9.', tone: 'info' };
+      return g ? { text: `Ultimo controllo (sett. ${g.week}): ${g.grade}. ${g.detail}.`, tone: g.grade === 'A' ? 'good' : g.grade === 'B' ? 'warn' : 'bad' } : { text: 'Nessun controllo ancora eseguito: il primo è in settimana 7 (14–20 dicembre).', tone: 'info' };
     })(),
     illnessNow: il.current.active
       ? { text: `Segnali attivi: ${(il.current.today?.signals ?? []).join(', ') || 'deviazione autonomica'}. Niente intensità oggi.`, tone: 'bad' }
