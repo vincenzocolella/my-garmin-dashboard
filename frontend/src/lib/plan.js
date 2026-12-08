@@ -8,7 +8,7 @@ export { PLAN_START, RACE_DATE };
 
 export const RULES = [
   { title: '1 uscita chiave a settimana', text: 'Il lungo. La seconda uscita, una qualità breve, è facoltativa e capita a settimane alterne: circa 6 uscite al mese. Saltarla non compromette il piano.' },
-  { title: 'Obiettivi A 1:50 · B 1:54 · C 1:59', text: 'Si parte dalla C: i blocchi a ritmo gara, la soglia e le ripetute usano i ritmi dell’obiettivo attuale. Ai controlli delle settimane 9, 15 e 18, valutati solo dai dati dell’orologio, sali di un livello se reggi il blocco con margine (FC finale ≤ 173, deriva cardiaca ≤ 4%, ritmo tenuto), scendi con un segnale chiaro di cedimento (FC ≥ 181, deriva ≥ 8% o ultimo km sotto ritmo), altrimenti resti: la fascia neutra di 8 bpm assorbe l’errore del sensore al polso. Il test 10 km della settimana 13 fissa l’obiettivo direttamente.' },
+  { title: 'Obiettivi A 1:50 · B 1:54 · C 1:59', text: 'Si parte dalla C: i blocchi a ritmo gara, la soglia e le ripetute usano i ritmi dell’obiettivo attuale. Ai controlli delle settimane 9, 15 e 18, con la FC media degli ultimi km del blocco: ≤ 173 sali di un livello, 174–180 resti, ≥ 181 scendi. La fascia neutra di 7 bpm assorbe l’errore del sensore al polso e lo sforzo percepito non conta. Il test 10 km della settimana 13 fissa l’obiettivo direttamente.' },
   { title: 'Se salti un’uscita chiave', text: 'Puoi recuperarla fino al mercoledì successivo, altrimenti ripeti la settimana. Se ne salti due di fila, scendi di un obiettivo.' },
   { title: 'Il lavoro che conta è dentro i lunghi', text: 'Blocchi a ritmo gara da 4 → 6 → 8 → 10 → 12 km: allenano la resistenza che ti è mancata nella mezza (calo ai km 17–20).' },
   { title: 'Pesi', text: 'Li gestisci tu. Unico vincolo di calendario: niente gambe pesanti nelle 48 ore prima delle uscite chiave.' },
@@ -159,24 +159,7 @@ export function findBlock(laps, km, { contiguous = true, lastKm = 2 } = {}) {
     d += L[best.idx[k]][0];
   }
   const flat = best.idx.reduce((t, k) => t + flatDistance(L[k][0], L[k][3], L[k][4]), 0);
-  // cardiac drift inside the block: efficiency (flat-equivalent speed / HR) of the 1st vs the 2nd half.
-  // A wrist sensor that reads a few bpm high or low cancels out: only the rise counts.
-  const half = Math.floor(best.idx.length / 2);
-  const ef = (ids) => {
-    const w = ids.filter((k) => isNum(L[k][2]));
-    const t = w.reduce((x, k) => x + L[k][1], 0);
-    const flatD = w.reduce((x, k) => x + flatDistance(L[k][0], L[k][3], L[k][4]), 0);
-    return t && w.length ? flatD / t / (w.reduce((x, k) => x + L[k][2] * L[k][1], 0) / t) : null;
-  };
-  const ef1 = half >= 1 ? ef(best.idx.slice(0, half)) : null;
-  const ef2 = half >= 1 ? ef(best.idx.slice(best.idx.length - half)) : null;
-  const lastLap = L[best.idx.at(-1)];
-  return {
-    ...best, km: round(best.dist / 1000, 2), hrAvg: round(hrOf(best.idx)), hrLast: round(hrOf(tail)), lastKm,
-    gradePace: (best.time / flat) * 1000,
-    drift: ef1 && ef2 ? round(((ef1 - ef2) / ef1) * 100, 1) : null,
-    lastLapPace: (lastLap[1] / flatDistance(lastLap[0], lastLap[3], lastLap[4])) * 1000,
-  };
+  return { ...best, km: round(best.dist / 1000, 2), hrAvg: round(hrOf(best.idx)), hrLast: round(hrOf(tail)), lastKm, gradePace: (best.time / flat) * 1000 };
 }
 
 // --------------------------------------------------------------------- matching
@@ -323,11 +306,10 @@ const GATE_DEFS = [
   { runId: 'w18r2', kind: 'hr', blockKm: 12, lastKm: 3 },
 ];
 /**
- * Checkpoint rules, robust to an optical wrist sensor (±3-5 bpm): a wide neutral HR band, the drift inside the
- * block (sensor offset cancels out) and whether the pace held in the last km. RPE is never used: it is self-reported.
- * Up: all clearly good. Down: any clearly bad. Otherwise the goal stays.
+ * Checkpoint rule: HR of the last km of the block, run at the goal pace. The neutral band is 7 bpm wide because an
+ * optical wrist sensor is off by a few beats: one beat must not change the plan. RPE is never used (self-reported).
  */
-export const GATE_RULES = { hrUp: 173, hrDown: 181, driftUp: 4, driftDown: 8, fadeDown: 10 };
+export const GATE_RULES = { hrUp: 173, hrDown: 181 };
 const HR_MARGIN = 4; // HR caps in the session notes: only flag clear excesses
 const TEST_A = 49 * 60 + 30;
 const TEST_B = 51 * 60 + 30;
@@ -346,26 +328,19 @@ function evaluateGate(def, info, s, week, goal) {
   }
   const target = pacesFor(goal).RP;
   const b = findBlock(run.laps, def.blockKm, { lastKm: def.lastKm });
-  if (!b) return { ...base, detail: 'Lap non disponibili per valutare il blocco' };
+  if (!b || !isNum(b.hrLast)) return { ...base, detail: 'Lap o FC non disponibili per valutare il blocco' };
   const R = GATE_RULES;
   // conditions: the block's pace on flat ground and in mild temperature, HR minus the heat effect
   const tempC = run.weather?.tempC;
-  const heat = 1 + heatPenalty(tempC);
-  const pace = b.gradePace / heat;
-  const lastPace = b.lastLapPace / heat;
-  const hr = isNum(b.hrLast) ? b.hrLast - hrHeatOffset(tempC) : null;
-  const adjusted = Math.abs(pace - b.pace) >= 2 || (isNum(hr) && hr !== b.hrLast);
+  const pace = b.gradePace / (1 + heatPenalty(tempC));
+  const hr = b.hrLast - hrHeatOffset(tempC);
+  const adjusted = Math.abs(pace - b.pace) >= 2 || hr !== b.hrLast;
   const onPace = pace <= target + 5; // a block slower than the goal pace cannot promote
-  const faded = lastPace > target + R.fadeDown;
-  const reasonsDown = [isNum(hr) && hr >= R.hrDown && `FC finale ${hr} (≥ ${R.hrDown})`, isNum(b.drift) && b.drift >= R.driftDown && `deriva ${b.drift}% (≥ ${R.driftDown}%)`, faded && `ultimo km a ${mmss(lastPace)}, sotto il ritmo`].filter(Boolean);
-  const up = onPace && !faded && isNum(hr) && hr <= R.hrUp && isNum(b.drift) && b.drift <= R.driftUp;
-  const dir = reasonsDown.length ? -1 : up ? 1 : 0;
+  const dir = hr >= R.hrDown ? -1 : hr <= R.hrUp && onPace ? 1 : 0;
   const newGoal = stepGoal(goal, dir);
-  const why = dir < 0 ? reasonsDown.join(', ') : dir > 0 ? 'blocco retto con margine: FC bassa, deriva contenuta, ritmo tenuto'
-    : !onPace ? 'blocco più lento del ritmo obiettivo' : !isNum(hr) ? 'FC non disponibile: senza FC non si sale' : 'né margine chiaro né segnali di cedimento';
   return {
-    ...base, grade: newGoal, newGoal, drift: b.drift,
-    detail: `Blocco ${b.km} km a ${mmss(b.pace)}/km${adjusted ? ` (${mmss(pace)} in piano e a temperatura mite${isNum(tempC) ? `, ${round(tempC)} °C` : ''})` : ''} · ritmo obiettivo ${goal}: ${mmss(target)} · FC ultimi ${def.lastKm} km ${b.hrLast ?? '—'}${isNum(hr) && hr !== b.hrLast ? ` (${hr} al netto del caldo)` : ''} · deriva ${b.drift ?? '—'}% → ${dir > 0 ? 'sali a' : dir < 0 ? 'scendi a' : 'resti su'} ${newGoal} (${why})`,
+    ...base, grade: newGoal, newGoal,
+    detail: `Blocco ${b.km} km a ${mmss(b.pace)}/km${adjusted ? ` (${mmss(pace)} in piano e a temperatura mite${isNum(tempC) ? `, ${round(tempC)} °C` : ''})` : ''} · ritmo obiettivo ${goal}: ${mmss(target)} · FC ultimi ${def.lastKm} km ${b.hrLast}${hr !== b.hrLast ? ` (${hr} al netto del caldo)` : ''} → ${dir > 0 ? 'sali a' : dir < 0 ? 'scendi a' : 'resti su'} ${newGoal}${dir === 0 && !onPace && hr <= R.hrUp ? ' (blocco più lento del ritmo obiettivo)' : ''}`,
   };
 }
 

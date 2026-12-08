@@ -94,37 +94,26 @@ describe('goals A 1:50 · B 1:54 · C 1:59 and goal-dependent paces', () => {
   });
 });
 
-describe('checkpoints: robust to the wrist sensor, never use the self-reported effort', () => {
+describe('checkpoints: wide HR band, never the self-reported effort', () => {
   const easy = [1000, 420, 148];
   const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-13', 15], ['2026-12-20', 16], ['2026-12-27', 17]]
     .map(([d, km], i) => ({ id: 500 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
-  const gate = (block, extra = {}) => {
-    const laps = [easy, easy, easy, ...block, easy, easy, easy];
+  const gate = (pace, hr, extra = {}) => {
+    const laps = [easy, easy, easy, ...Array.from({ length: 6 }, () => [1000, pace, hr]), easy, easy, easy];
     return { id: 1, kind: 'run', date: '2027-01-02', start: '2027-01-02 09:00:00', distance: 12000, duration: laps.reduce((t, l) => t + l[1], 0), hard: false, laps, ...extra };
   };
-  const goalAfter = (block, extra) => matchPlan([...keys, gate(block, extra)], '2027-01-05').gates[0];
-  const steady = (hr) => Array.from({ length: 6 }, () => [1000, 334, hr]);
+  const after = (pace, hr, extra) => matchPlan([...keys, gate(pace, hr, extra)], '2027-01-05').gates[0];
 
-  it('RPE is ignored: a 10/10 does not stop a promotion the data supports', () => {
-    expect(goalAfter(steady(168), { rpe: 10 }).newGoal).toBe('B');
+  it('RPE is ignored: a 10/10 does not stop a promotion, a 3/10 does not give one', () => {
+    expect(after(334, 172, { rpe: 10 }).newGoal).toBe('B');
+    expect(after(334, 177, { rpe: 3 }).newGoal).toBe('C');
   });
-  it('one bpm does not flip the decision: 175 and 176 both stay', () => {
-    expect(goalAfter(steady(175)).newGoal).toBe('C');
-    expect(goalAfter(steady(176)).newGoal).toBe('C');
-    expect(goalAfter(steady(176)).detail).toMatch(/resti/);
+  it('one bpm does not flip the decision: 174 to 180 all stay', () => {
+    for (const hr of [174, 175, 176, 178, 180]) expect(after(334, hr).detail).toMatch(/resti su C/);
   });
-  it('a strong cardiac drift inside the block is a reason to step down', () => {
-    // promote first (week 9), then week 15 is not reached here: test the drift on the week-9 block from B by
-    // checking the decision text: HR rising 150 → 172 at the same pace = drift > 8%
-    const drifting = [[1000, 334, 150], [1000, 334, 152], [1000, 334, 155], [1000, 334, 166], [1000, 334, 170], [1000, 334, 172]];
-    const g = goalAfter(drifting);
-    expect(g.drift).toBeGreaterThanOrEqual(8);
-    expect(g.detail).toMatch(/deriva/);
-    expect(g.newGoal).toBe('C'); // down from C stays C
-  });
-  it('a fading last km is a reason to step down; without HR there is no promotion', () => {
-    const fading = [...Array.from({ length: 5 }, () => [1000, 334, 166]), [1000, 352, 168]];
-    expect(goalAfter(fading).detail).toMatch(/ultimo km/);
-    expect(goalAfter(Array.from({ length: 6 }, () => [1000, 334, null])).newGoal).toBe('C');
+  it('≤ 173 at goal pace goes up, ≥ 181 goes down, a slow block cannot go up', () => {
+    expect(after(334, 173).newGoal).toBe('B');
+    expect(after(334, 181).detail).toMatch(/scendi/);
+    expect(after(350, 165).detail).toMatch(/più lento del ritmo obiettivo/);
   });
 });
