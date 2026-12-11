@@ -14,17 +14,6 @@ export const GYM_RULES = [
   { title: 'Riscaldamento (5 minuti)', text: '2 giri senza pesi: 10 squat, 10 ponti glutei, 10 affondi indietro alternati, 10 cerchi con le braccia, 20 secondi di plank.' },
 ];
 
-/** What changed compared with the original program, and why. */
-export const GYM_CHANGES = [
-  'Split squat → squat bulgaro (piede dietro sul divano): con 24 kg lo split squat non è più allenante, la tua scheda prevedeva già il passaggio.',
-  'Stacco rumeno a due gambe → a una gamba: 24 kg sono pochi per i femorali, su una gamba il carico raddoppia e lavori anche equilibrio e caviglia.',
-  'Ponte glutei → hip thrust a una gamba con le spalle sul divano: stesso motivo, più escursione e più carico sul gluteo.',
-  'Nuovi: polpacci a una gamba sul gradino (reggono gli ultimi km e proteggono il tendine d’Achille), affondo laterale e plank laterale (gluteo medio: tengono stabile il bacino a ogni passo).',
-  'Scheda B: rematore a due manubri a busto flesso al posto del secondo rematore a un braccio, per variare lo stimolo sulla schiena.',
-  'Plank frontale → plank laterale: dopo due mesi il frontale da 60 secondi è facile, il laterale lavora dove serve alla corsa.',
-  'Curl alternato: resta come esercizio facoltativo a fine Scheda A.',
-];
-
 export const GYM_PLAN = [
   {
     key: 'A',

@@ -3,7 +3,7 @@ import { AlertTriangle, ChevronDown, ClipboardList, Dumbbell, GitCompareArrows, 
 import { C, Radar, TimeChart } from '../components/charts/Charts';
 import { AIBox, Card, Kpi, Legend } from '../components/ui';
 import { FOCUS_OPTIONS } from '../lib/analytics';
-import { GYM_CHANGES, GYM_LOAD, GYM_PLAN, GYM_RULES } from '../lib/gymPlan';
+import { GYM_LOAD, GYM_PLAN, GYM_RULES } from '../lib/gymPlan';
 import { hybridText } from '../lib/insights';
 import { fmt, fmtDay, fmtDuration } from '../lib/util';
 
@@ -11,7 +11,6 @@ import { fmt, fmtDay, fmtDuration } from '../lib/util';
 function GymPlanCard({ a }) {
   const [sheet, setSheet] = useState('A');
   const [open, setOpen] = useState({});
-  const [showChanges, setShowChanges] = useState(false);
   const plan = GYM_PLAN.find((s) => s.key === sheet);
   const longDay = a.plan?.habits?.longDayName ?? 'domenica';
   const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
@@ -75,14 +74,6 @@ function GymPlanCard({ a }) {
           <ul className="space-y-2 text-xs leading-relaxed text-gray-300">
             {GYM_RULES.map((r) => <li key={r.title}><b className="text-gray-100">{r.title}.</b> {r.text}</li>)}
           </ul>
-          <button type="button" onClick={() => setShowChanges((v) => !v)} className="flex items-center gap-1 text-[11px] text-cyan hover:underline">
-            <ChevronDown size={12} className={`transition ${showChanges ? 'rotate-180' : ''}`} />Cosa è cambiato rispetto alla tua scheda
-          </button>
-          {showChanges && (
-            <ul className="space-y-1.5 text-[11px] leading-relaxed text-gray-400">
-              {GYM_CHANGES.map((c) => <li key={c}>• {c}</li>)}
-            </ul>
-          )}
         </div>
       </div>
     </Card>
