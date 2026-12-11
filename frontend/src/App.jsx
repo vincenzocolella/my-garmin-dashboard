@@ -55,7 +55,10 @@ function writeDaysCache(base, days) {
 // days cached before overnight respiration/SpO2 existed: refetch the recent ones so the symptom radar has a baseline
 const REFETCH_DAYS = 60;
 const legacyBackend = { current: false }; // old backend without those fields: don't refetch in a loop
-const needsFetch = (day, date, today) => !day || (!legacyBackend.current && !('respiration' in day) && date >= addDays(today, -REFETCH_DAYS));
+// a day saved while it was still in progress (fetchedOn = that same day) is partial: fetch it again once it is over.
+// Rows cached before fetchedOn existed: refetched once if recent.
+const provisional = (day, date, today) => date < today && (day.fetchedOn ? day.fetchedOn <= date : date >= addDays(today, -14));
+const needsFetch = (day, date, today) => !day || provisional(day, date, today) || (!legacyBackend.current && !('respiration' in day) && date >= addDays(today, -REFETCH_DAYS));
 /** Last synced Garmin data on this device (days + activities), shown instantly while the backend answers. */
 function cachedDataset(base) {
   const last = readLast(base);
@@ -163,7 +166,7 @@ export default function App() {
         }
         ds.activities = mergeDetails(ds.activities ?? [], last?.activities);
         if (ds.days.length && !ds.days.some((d) => 'respiration' in d)) legacyBackend.current = true;
-        ds.days.forEach((d) => (cache[d.date] = d));
+        ds.days.forEach((d) => (cache[d.date] = { ...d, fetchedOn: today }));
         writeDaysCache(conn.apiBase, cache);
         try {
           localStorage.setItem(LAST_KEY, JSON.stringify({ base: conn.apiBase, source: ds.source, today: ds.today, generatedAt: ds.generatedAt, activities: ds.activities, profile: ds.profile, intraday: ds.intraday }));
@@ -215,7 +218,7 @@ export default function App() {
         if (!alive) return;
         try {
           const res = await apiFetch(conn, `/days?start=${c.start}&end=${c.end}`);
-          res.days.forEach((d) => (cache[d.date] = d));
+          res.days.forEach((d) => (cache[d.date] = { ...d, fetchedOn: today }));
           writeDaysCache(conn.apiBase, cache);
           setDataset((prev) => (prev?.source === 'garmin' ? { ...prev, days: daysFromCache(cache, today) } : prev));
           setHistory({ loading: i + 1 < chunks.length, done: i + 1, total: chunks.length });

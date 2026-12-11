@@ -22,7 +22,7 @@ describe('energy', () => {
     expect(expenditure(a, addDays(today, -1), body)).toMatchObject({ total: 2600, final: true });
     const t = expenditure(a, today, body);
     expect(t.final).toBe(false);
-    expect(t.total).toBe(1800 + 600); // full resting + usual active
+    expect(t.total).toBe(body.bmr + 600); // full-day resting (never today's partial value) + usual active
   });
   it('days without the Garmin total fall back to resting + active', () => {
     const b = { ...a, rowsAll: [{ date: addDays(today, -1), activeKcal: 500 }] };
@@ -68,5 +68,23 @@ describe('day and period analysis', () => {
   });
   it('totals', () => {
     expect(totals([{ kcal: 100.4, protein: 5 }, { kcal: 200, protein: '3' }])).toMatchObject({ kcal: 300, protein: 8, carbs: 0 });
+  });
+});
+
+describe('resting calories accrue during the day (Garmin)', () => {
+  // complete days: 1850 resting; today, mid-afternoon, Garmin reports only the part accrued so far
+  const rows2 = [...Array.from({ length: 14 }, (_, i) => ({ date: addDays(today, i - 14), totalKcal: 2100, bmrKcal: 1850, activeKcal: 250 })), { date: today, totalKcal: 1500, bmrKcal: 1315, activeKcal: 185 }];
+  const b2 = { ...a, rowsAll: rows2 };
+  it('the resting metabolism comes from complete days, not from today’s partial value', async () => {
+    const { bodyOf } = await import('../food');
+    expect(bodyOf(b2, { weights: [] }, { age: 29 }, {}).bmr).toBe(1850);
+  });
+  it('today’s end-of-day estimate uses the full-day resting value', () => {
+    const bodyG = { ...body, bmr: 1850 };
+    expect(expenditure(b2, today, bodyG).total).toBe(1850 + 250);
+  });
+  it('a past day saved while still in progress is not taken at face value', () => {
+    const b3 = { ...a, rowsAll: [{ date: addDays(today, -1), totalKcal: 1400, bmrKcal: 1200, activeKcal: 200 }] };
+    expect(expenditure(b3, addDays(today, -1), { ...body, bmr: 1850 })).toMatchObject({ total: 2050, estimated: true });
   });
 });

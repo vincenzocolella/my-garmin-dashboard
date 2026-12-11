@@ -41,7 +41,10 @@ export function bodyOf(a, food, settings = {}, profile = {}) {
   const age = Number(settings.age) || profile.age || null;
   const sex = settings.sex || profile.sex || 'M';
   // resting metabolism: Garmin's own value (latest day that has it), else Mifflin-St Jeor (175 cm if height unknown)
-  const garminBmr = [...(a.rowsAll ?? [])].reverse().find((r) => isNum(r.bmrKcal) && r.bmrKcal > 800)?.bmrKcal ?? null;
+  // Garmin accrues resting calories during the day: only complete days (before today) give the full-day value.
+  // Median of the last 14 complete days, robust to a day saved while it was still in progress.
+  const fullDays = (a.rowsAll ?? []).filter((r) => r.date < a.today && diffDays(a.today, r.date) <= 14 && isNum(r.bmrKcal) && r.bmrKcal > 800).map((r) => r.bmrKcal).sort((x, y) => x - y);
+  const garminBmr = fullDays.length ? fullDays[Math.floor(fullDays.length / 2)] : null;
   const est = bmrEstimate({ weightKg, heightCm: heightCm ?? 175, age: age ?? 35, sex });
   return { weightKg, heightCm, age, sex, bmr: garminBmr ?? est, bmrSource: garminBmr ? 'Garmin' : isNum(est) ? 'stima' : null };
 }
@@ -53,12 +56,15 @@ export function bodyOf(a, food, settings = {}, profile = {}) {
 export function expenditure(a, date, body) {
   const rows = a.rowsAll;
   const row = rows.find((r) => r.date === date);
-  const bmr = row?.bmrKcal ?? body.bmr;
   if (date < a.today) {
-    if (isNum(row?.totalKcal) && row.totalKcal > 0) return { total: row.totalKcal, final: true };
+    // a day saved while still in progress has partial resting calories: fall back to the full-day estimate
+    const partial = isNum(row?.bmrKcal) && isNum(body.bmr) && row.bmrKcal < body.bmr * 0.85;
+    const bmr = partial ? body.bmr : row?.bmrKcal ?? body.bmr;
+    if (!partial && isNum(row?.totalKcal) && row.totalKcal > 0) return { total: row.totalKcal, final: true };
     if (isNum(bmr) && isNum(row?.activeKcal)) return { total: bmr + row.activeKcal, final: true, estimated: true };
     return { total: null, final: true };
   }
+  const bmr = body.bmr; // today: the full-day resting value, not the part accrued so far
   const usualActive = mean(rows.filter((r) => r.date < a.today && diffDays(a.today, r.date) <= 14).map((r) => r.activeKcal));
   const now = new Date();
   const dayFrac = (now.getHours() * 60 + now.getMinutes()) / 1440;
