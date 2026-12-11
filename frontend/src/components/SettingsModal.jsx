@@ -162,6 +162,8 @@ export function SettingsModal({ settings, onSave, onClose, onImport, onClearCach
               <Field label="FC riposo" hint="vuoto = dalle zone"><input className={input} type="number" value={draft.restHr} onChange={set('restHr')} placeholder="auto" /></Field>
               <Field label="Bisogno sonno (h)"><input className={input} type="number" step="0.25" value={draft.sleepNeedH} onChange={set('sleepNeedH')} /></Field>
               <Field label="Età" hint="vuoto = da Garmin Connect · per il Longevity index"><input className={input} type="number" min="14" max="99" value={draft.age} onChange={set('age')} placeholder="auto" /></Field>
+              <Field label="Peso (kg)" hint="vuoto = pesate del diario o Garmin"><input className={input} type="number" step="0.1" value={draft.weightKg} onChange={set('weightKg')} placeholder="auto" /></Field>
+              <Field label="Altezza (cm)" hint="vuoto = da Garmin Connect"><input className={input} type="number" value={draft.heightCm} onChange={set('heightCm')} placeholder="auto" /></Field>
               <Field label="Sesso" hint="norme di VO2max e HRV">
                 <select className={input} value={draft.sex} onChange={set('sex')}>
                   <option value="">Auto (Garmin)</option><option value="M">Uomo</option><option value="F">Donna</option>

@@ -1,10 +1,11 @@
-import { Bot, Dna, Dumbbell, Footprints, Loader2, MessageSquare, RefreshCw, Settings, Zap } from 'lucide-react';
+import { Apple, Bot, Dna, Dumbbell, Footprints, Loader2, MessageSquare, RefreshCw, Settings, Zap } from 'lucide-react';
 import { SCENARIOS } from '../lib/scenarios';
 
 export const TABS = [
   { key: 'health', label: 'Salute & Recupero', icon: Dna },
   { key: 'running', label: 'Corsa & Mezza', icon: Footprints },
   { key: 'strength', label: 'Forza', icon: Dumbbell },
+  { key: 'food', label: 'Alimentazione', icon: Apple },
 ];
 export const RANGES = [7, 30, 90, 'max'];
 const rangeLabel = (r) => (r === 'max' ? 'Max' : `${r}g`);

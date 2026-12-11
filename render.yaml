@@ -20,5 +20,10 @@ services:
         sync: false
       - key: GARMIN_PASSWORD
         sync: false
+      # food diary storage (free Upstash Redis database, REST URL and token)
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       - key: ALLOWED_ORIGINS
         sync: false

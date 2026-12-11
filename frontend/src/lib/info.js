@@ -135,6 +135,21 @@ export const INFO = {
 
 // New cards
 Object.assign(INFO, {
+  foodDiary: {
+    what: 'Il diario di quello che mangi: lo descrivi a parole, l’AI lo scompone in alimenti con calorie, proteine, carboidrati, grassi e fibre.',
+    how: 'Controlli e correggi i valori prima di aggiungerli. Le stime dell’AI usano porzioni italiane standard quando non indichi le quantità: più sei preciso (grammi, pezzi), più il conto è giusto. I pasti che ripeti si salvano come preferiti. Il diario si salva sul dispositivo e si sincronizza tra telefono e PC attraverso il backend (archivio Upstash).',
+    read: 'Pencil per correggere un alimento, cestino per toglierlo, “salva” accanto a un pasto per farne un preferito.',
+  },
+  foodBalance: {
+    what: 'Quanto hai mangiato rispetto al tuo target e a quanto hai consumato.',
+    how: 'Consumate = calorie totali di Garmin (metabolismo basale + attività); per oggi una stima di fine giornata con il basale intero e le calorie attive (quelle di oggi o, se più alte, le tue solite). Target = consumate − deficit: 350 kcal per dimagrire, dimezzato nei giorni di qualità, azzerato il giorno del lungo e la vigilia; mai sotto il metabolismo basale. Proteine 1,8 g/kg, grassi almeno 0,8 g/kg, carboidrati da 3 g/kg (riposo) a 6 g/kg (lungo), fibre 30 g.',
+    read: 'Verde nel target, ambra sopra il target ma sotto il consumo, rosso oltre il consumo. Un deficit oltre 800-900 kcal per chi si allena è troppo.',
+  },
+  foodPeriod: {
+    what: 'Mangiato contro consumato giorno per giorno nel periodo selezionato, con il peso.',
+    how: 'Il peso stimato viene dal bilancio dei giorni registrati (circa 7.700 kcal per kg). La tendenza del peso reale è una regressione sulle pesate che registri.',
+    read: 'Barre verdi più basse delle grigie = deficit; rosse = giorni in cui hai mangiato più di quanto hai consumato. Un calo di 0,2-0,5 kg a settimana è compatibile con la preparazione della mezza.',
+  },
   gymPlan: {
     what: 'La tua scheda di forza a casa: due sedute alternate (A e B) con due manubri da 12 kg, sempre lo stesso carico.',
     how: 'Esercizi a coppie per risparmiare tempo. Con un carico fisso si progredisce in tre modi, in quest’ordine: più ripetizioni, poi tempo più lento o pause, poi una variante più difficile (i 3 livelli di ogni esercizio). Gli esercizi a una gamba, i polpacci e il lavoro laterale sono scelti per la corsa.',

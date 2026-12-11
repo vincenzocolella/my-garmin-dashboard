@@ -14,6 +14,7 @@ import { HealthTab } from './tabs/HealthTab';
 // loaded on demand: the first screen only needs the health tab
 const RunningTab = lazy(() => import('./tabs/RunningTab').then((m) => ({ default: m.RunningTab })));
 const StrengthTab = lazy(() => import('./tabs/StrengthTab').then((m) => ({ default: m.StrengthTab })));
+const FoodTab = lazy(() => import('./tabs/FoodTab').then((m) => ({ default: m.FoodTab })));
 const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
 const ChatDrawer = lazy(() => import('./components/ChatDrawer').then((m) => ({ default: m.ChatDrawer })));
 const loadDemo = async (scenario) => (await import('./lib/demo')).generateDemo(scenario);
@@ -236,6 +237,7 @@ export default function App() {
     const id = idle(() => {
       import('./tabs/RunningTab');
       import('./tabs/StrengthTab');
+      import('./tabs/FoodTab');
     });
     return () => (window.cancelIdleCallback ?? clearTimeout)(id);
   }, [Boolean(dataset)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -311,6 +313,7 @@ export default function App() {
               <Suspense fallback={<TabLoading />}>
                 {tab === 'running' && <RunningTab a={analytics} />}
                 {tab === 'strength' && <StrengthTab a={analytics} overrides={overrides} setOverrides={setOverrides} />}
+                {tab === 'food' && <FoodTab a={analytics} settings={settings} backendStatus={backendStatus} garminProfile={dataset?.profile} />}
               </Suspense>
             </ErrorBoundary>
             {chatLoaded.current && (

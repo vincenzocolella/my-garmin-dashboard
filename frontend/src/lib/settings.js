@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS = {
   sleepNeedH: 8,
   age: '', // '' = from the Garmin profile
   sex: '', // 'M' | 'F' | '' = from the Garmin profile
+  weightKg: '', // '' = from the food diary weigh-ins or the Garmin profile
+  heightCm: '', // '' = from the Garmin profile
   zoneSource: 'auto', // 'auto' = Garmin Connect when available, else standard | 'standard'
 };
 

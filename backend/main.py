@@ -6,10 +6,15 @@ Routes (all /api routes require `Authorization: Bearer $APP_TOKEN` when APP_TOKE
   GET  /api/telemetry?days=30       full dataset (daily vitals, intraday, activities, profile)
   GET  /api/days?start=&end=        daily vitals only (history backfill, <= 31 days)
   POST /api/ai                      {system, prompt, json} -> Gemini text
+  GET  /api/food?start=&end=        food diary days + favorites + weights (Upstash Redis)
+  POST /api/food/day                {date, entry} save one day of the food diary
+  POST /api/food/meta               {favorites?, weights?} save favorites / weigh-ins
 """
 
+import json
 import logging
 import os
+import urllib.request
 import secrets
 import threading
 import time
@@ -40,6 +45,9 @@ GARMIN_TOKENS = os.getenv("GARMIN_TOKENS") or str(Path.home() / ".garminconnect"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 APP_TOKEN = os.getenv("APP_TOKEN", "")
+# Food diary storage (free Upstash Redis, REST API): the token stays on the server
+KV_URL = (os.getenv("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
+KV_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN") or ""
 ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 CACHE_TTL_S = int(os.getenv("CACHE_TTL_S", "300"))
 TZ = ZoneInfo(os.getenv("TIMEZONE", "Europe/Rome"))  # Render runs in UTC; "today" must be the user's today
@@ -217,6 +225,8 @@ def load_day(d: date) -> dict:
             "spo2Low": spo2_low,
             "steps": stats.get("totalSteps"),
             "activeKcal": stats.get("activeKilocalories"),
+            "totalKcal": stats.get("totalKilocalories"),
+            "bmrKcal": stats.get("bmrKilocalories"),
             # WHO-style activity minutes: moderate + vigorous (vigorous counts double in Garmin's weekly goal)
             "intensityMin": (stats.get("moderateIntensityMinutes") or 0) + 2 * (stats.get("vigorousIntensityMinutes") or 0)
             if stats.get("moderateIntensityMinutes") is not None or stats.get("vigorousIntensityMinutes") is not None
@@ -438,7 +448,14 @@ def _user(raw) -> dict:
         except ValueError:
             age = None
     sex = {"MALE": "M", "FEMALE": "F"}.get(str(u.get("gender") or "").upper())
-    return {"age": age, "sex": sex}
+    weight = u.get("weight")  # grams
+    height = u.get("height")  # cm
+    return {
+        "age": age,
+        "sex": sex,
+        "weightKg": round(weight / 1000, 1) if isinstance(weight, (int, float)) and weight > 1000 else None,
+        "heightCm": round(height) if isinstance(height, (int, float)) and 100 < height < 250 else None,
+    }
 
 
 def load_profile(d: date) -> dict:
@@ -470,7 +487,7 @@ def health():
 
 @app.get("/api/status", dependencies=[Depends(require_token)])
 def status():
-    return {"garmin": bool(GARMIN_TOKENS or GARMIN_EMAIL), "ai": bool(GEMINI_API_KEY), "model": GEMINI_MODEL}
+    return {"garmin": bool(GARMIN_TOKENS or GARMIN_EMAIL), "ai": bool(GEMINI_API_KEY), "model": GEMINI_MODEL, "storage": bool(KV_URL and KV_TOKEN)}
 
 
 @app.get("/api/telemetry", dependencies=[Depends(require_token)])
@@ -543,3 +560,73 @@ def ai(req: AIRequest):
     except Exception as e:
         raise HTTPException(502, f"Errore Gemini: {e}")
     return {"text": response.text or "", "model": GEMINI_MODEL}
+
+
+# --------------------------------------------------------------------------- food diary (Upstash Redis)
+MAX_DOC = 200_000  # bytes per stored document
+
+
+def kv(*command):
+    """One Redis command through the Upstash REST API."""
+    if not (KV_URL and KV_TOKEN):
+        raise HTTPException(503, "Archivio non configurato: imposta UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN su Render")
+    req = urllib.request.Request(KV_URL, data=json.dumps(list(command)).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {KV_TOKEN}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as res:
+            body = json.loads(res.read().decode())
+    except Exception as e:
+        raise HTTPException(502, f"Archivio non raggiungibile: {e}")
+    if "error" in body:
+        raise HTTPException(502, f"Errore archivio: {body['error']}")
+    return body.get("result")
+
+
+def _loads(raw, fallback):
+    try:
+        return json.loads(raw) if raw else fallback
+    except (TypeError, ValueError):
+        return fallback
+
+
+def _dump(value) -> str:
+    raw = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if len(raw.encode()) > MAX_DOC:
+        raise HTTPException(413, "Documento troppo grande")
+    return raw
+
+
+@app.get("/api/food", dependencies=[Depends(require_token)])
+def food_get(start: date, end: date):
+    if end < start or (end - start).days > 400:
+        raise HTTPException(422, "Intervallo massimo 400 giorni")
+    dates = [start + timedelta(i) for i in range((end - start).days + 1)]
+    values = kv("MGET", *[f"food:day:{d}" for d in dates], "food:favorites", "food:weights") or []
+    days = {d.isoformat(): _loads(v, None) for d, v in zip(dates, values[: len(dates)]) if v}
+    return {"days": days, "favorites": _loads(values[-2] if len(values) >= 2 else None, []),
+            "weights": _loads(values[-1] if values else None, [])}
+
+
+class FoodDay(BaseModel):
+    date: date
+    entry: dict
+
+
+@app.post("/api/food/day", dependencies=[Depends(require_token)])
+def food_day(body: FoodDay):
+    kv("SET", f"food:day:{body.date}", _dump(body.entry))
+    return {"ok": True}
+
+
+class FoodMeta(BaseModel):
+    favorites: list | None = None
+    weights: list | None = None
+
+
+@app.post("/api/food/meta", dependencies=[Depends(require_token)])
+def food_meta(body: FoodMeta):
+    if body.favorites is not None:
+        kv("SET", "food:favorites", _dump(body.favorites))
+    if body.weights is not None:
+        kv("SET", "food:weights", _dump(body.weights))
+    return {"ok": True}
