@@ -306,7 +306,7 @@ export default function App() {
         ) : (
           <AIProvider settings={settings} analytics={analytics} backendStatus={backendStatus}>
             <ErrorBoundary>
-              <JudgePanel trigger={judgeTrigger} onPersona={(p) => updateSettings({ persona: p })} ready={['live', 'demo', 'import'].includes(status.state) || (status.state === 'error' && Boolean(dataset))} />
+              <JudgePanel trigger={judgeTrigger} ready={['live', 'demo', 'import'].includes(status.state) || (status.state === 'error' && Boolean(dataset))} />
               {(tab === 'health' || tab === 'wellness') && <HealthTab a={analytics} history={history} />}
               <Suspense fallback={<TabLoading />}>
                 {tab === 'running' && <RunningTab a={analytics} />}

@@ -2,7 +2,7 @@ import { Component, createContext, useCallback, useContext, useEffect, useMemo, 
 import { Cpu, Info, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { INFO } from '../lib/info';
 import { aiAvailable, aiTime, cachedAI, callAI, cleanText, dataFingerprint, parseJson, storeAI, systemFor, taskPrompt } from '../lib/ai';
-import { cardInsights, PERSONAS } from '../lib/insights';
+import { cardInsights, PERSONA } from '../lib/insights';
 
 export const TONE = {
   good: { text: 'text-emerald', border: 'border-emerald', bg: 'bg-emerald', hex: '#10B981' },
@@ -21,7 +21,7 @@ export function AIProvider({ settings, analytics, backendStatus, children }) {
   const [insLoading, setInsLoading] = useState(false);
   const [insError, setInsError] = useState('');
   const heuristics = useMemo(() => (analytics ? cardInsights(analytics) : {}), [analytics]);
-  const insightsKey = analytics ? `insights:${settings.persona}:${dataFingerprint(analytics)}` : '';
+  const insightsKey = analytics ? `insights:${PERSONA}:${dataFingerprint(analytics)}` : '';
   useEffect(() => {
     const hit = cachedAI(insightsKey);
     try {
@@ -33,7 +33,7 @@ export function AIProvider({ settings, analytics, backendStatus, children }) {
 
   const generate = useCallback(
     async (task, extra = {}) => {
-      const text = await callAI(settings, { system: systemFor(extra.persona ?? settings.persona), prompt: taskPrompt(task, analytics, extra) });
+      const text = await callAI(settings, { system: systemFor(), prompt: taskPrompt(task, analytics, extra) });
       return cleanText(text);
     },
     [settings, analytics],
@@ -44,7 +44,7 @@ export function AIProvider({ settings, analytics, backendStatus, children }) {
     setInsLoading(true);
     setInsError('');
     try {
-      const text = await callAI(settings, { system: systemFor(settings.persona), prompt: taskPrompt('insights', analytics), json: true });
+      const text = await callAI(settings, { system: systemFor(), prompt: taskPrompt('insights', analytics), json: true });
       const parsed = parseJson(text);
       setAiInsights(parsed);
       storeAI(insightsKey, JSON.stringify(parsed));
@@ -55,7 +55,7 @@ export function AIProvider({ settings, analytics, backendStatus, children }) {
     }
   }, [available, analytics, settings, insightsKey]);
 
-  const value = { available, settings, analytics, heuristics, aiInsights, insLoading, insError, requestInsights, generate, persona: settings.persona };
+  const value = { available, settings, analytics, heuristics, aiInsights, insLoading, insError, requestInsights, generate, persona: PERSONA };
   return <AICtx.Provider value={value}>{children}</AICtx.Provider>;
 }
 export const useAI = () => useContext(AICtx);
@@ -245,7 +245,6 @@ export function AIBox({ title, icon: Icon = Sparkles, task, heuristic, extra, cl
           <Icon size={15} /> {title}
         </h3>
         <div className="flex items-center gap-2">
-          <span className="rounded border border-edge px-1.5 py-0.5 text-[10px] text-gray-500">{PERSONAS[persona]?.short}</span>
           {result && <Button onClick={() => setResult(null)} title="Torna al motore euristico"><Cpu size={12} />Euristica</Button>}
           <Button variant={ai.available ? 'primary' : 'ghost'} onClick={run} disabled={!ai.available || loading}
             title={ai.available ? '' : 'Configura un provider AI nelle impostazioni'}>

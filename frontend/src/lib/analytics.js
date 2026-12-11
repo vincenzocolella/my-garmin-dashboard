@@ -3,7 +3,7 @@ import {
 } from './util';
 import { runConditions } from './conditions';
 import { detectIllness, episodeStats } from './illness';
-import { planStatus } from './plan';
+import { findBlock, planStatus } from './plan';
 import { zoneConfig, zoneOf } from './zones';
 
 /** Strength sessions feed the PMC with half of their session-RPE load (neuromuscular fatigue is only partly systemic). */
@@ -410,18 +410,32 @@ export function computeAnalytics(dataset, { rangeDays: rangeIn = 30, settings = 
 
   const runs28 = acts.filter((a) => a.kind === 'run' && diffDays(today, a.date) < 28);
   const weeklyKm = sum(runs28.map((a) => a.distance)) / 1000 / 4;
-  const bestEffortVdot = Math.max(0, ...acts.filter((a) => a.kind === 'run' && a.distance >= 3000 && diffDays(today, a.date) < 60).map((a) => vdotFromRace(a.distance, a.duration)));
-  const vdot = vo2Current ?? (bestEffortVdot > 0 ? bestEffortVdot : null);
+  // race estimates from what you actually ran, not from the watch's VO2max (which overstates your race fitness):
+  // best VDOT over the last 6 months among whole runs and their fastest 5 / 10 km stretches (from the laps)
+  let effort = null;
+  for (const a of acts.filter((x) => x.kind === 'run' && x.distance >= 3000 && diffDays(today, x.date) < 180)) {
+    const cands = [[a.distance, a.duration]];
+    for (const km of [5, 10]) {
+      const b = findBlock(a.laps, km, { lastKm: 1 });
+      if (b && b.dist >= km * 1000 * 0.96) cands.push([b.dist, b.time]);
+    }
+    for (const [d, t] of cands) {
+      const v = vdotFromRace(d, t);
+      if (isNum(v) && (!effort || v > effort.vdot)) effort = { vdot: v, date: a.date, km: d / 1000, time: t, name: a.name };
+    }
+  }
+  const vdot = effort?.vdot ?? null;
   const race = {
     vo2max: vo2Current,
-    vdotSource: vo2Current ? 'VO2max Garmin' : 'miglior sforzo recente',
+    vdot: round(vdot, 1),
+    effort,
+    vdotSource: effort ? `${fmt(effort.km, 1)} km del ${effort.date.slice(8)}/${effort.date.slice(5, 7)}` : null,
     weeklyKm: round(weeklyKm, 1),
     vo2Series: acts.filter((a) => isNum(a.vo2max) && inRange(a.date)).map((a) => ({ date: a.date, vo2max: a.vo2max })),
     predictions: RACES.map((r) => {
       const base = isNum(vdot) ? timeForVdot(vdot, r.m) : null;
       const penalty = 1 + clamp((40 - weeklyKm) / 40, 0, 1) * r.volPenalty;
-      const garmin = dataset.profile?.racePredictions?.[r.key] ?? null;
-      return { ...r, model: isNum(base) ? base * penalty : null, garmin, pace: isNum(base) ? (base * penalty) / (r.m / 1000) : null };
+      return { ...r, model: isNum(base) ? base * penalty : null, potential: base, pace: isNum(base) ? (base * penalty) / (r.m / 1000) : null };
     }),
   };
 

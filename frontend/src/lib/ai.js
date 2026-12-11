@@ -1,6 +1,7 @@
 import { apiFetch } from './api';
 import { fmtDuration, fmtH, fmtPace, round } from './util';
 import { overtrainingRisk } from './insights';
+import { GYM_LOAD, GYM_PLAN } from './gymPlan';
 import { dailySummary } from './summary';
 
 export const PROVIDERS = {
@@ -54,7 +55,8 @@ export function buildContext(a) {
       decoupling_medio_pct: a.efficiency.avgDecoupling,
       zone_pct_z12_z3_z45: a.zones.pct,
       easy_troppo_veloci: `${a.zones.easyTooHard}/${a.zones.easyCount}`,
-      previsioni: Object.fromEntries(a.race.predictions.map((x) => [x.label, { modello: fmtDuration(x.model), garmin: x.garmin ? fmtDuration(x.garmin) : null }])),
+      previsioni_da_sforzo_reale: a.race.effort ? { riferimento: `${round(a.race.effort.km, 1)} km in ${fmtDuration(a.race.effort.time)} il ${a.race.effort.date}`, ...Object.fromEntries(a.race.predictions.map((x) => [x.label, fmtDuration(x.model)])) } : null,
+      nota_vo2max: 'il VO2max Garmin sovrastima le prestazioni reali di questo atleta: non usarlo per stimare tempi di gara',
     },
     forza: {
       sedute_settimana: a.strength.perWeek,
@@ -63,6 +65,7 @@ export function buildContext(a) {
       quota_neuromuscolare_pct: a.strength.nmShare,
       conflitti: a.strength.conflicts.slice(0, 6).map((c) => `${c.date} ${c.strength.strength?.focus ?? 'forza'} → ${c.run.name} (${c.gapH} h)`),
     },
+    scheda_palestra: { attrezzi: GYM_LOAD, sedute: GYM_PLAN.map((p) => `${p.title} (${p.focus}): ${p.exercises.map((e) => `${e.name} ${e.sets}`).join(', ')}`), progressione: 'livelli per esercizio: ripetizioni → tempo lento/pause → variante più difficile, mai cambiare peso' },
     rischio_overtraining_0_100: overtrainingRisk(a),
     sonno_regolarita: { letto_medio: a.sleep.bedtimeAvg, sveglia_media: a.sleep.wakeAvg, sd_letto_min: a.sleep.bedtimeSdMin, sd_sveglia_min: a.sleep.wakeSdMin, corr_sonno_hrv: a.sleep.sleepHrvCorr, hrv_ms_per_ora_sonno: a.sleep.hrvPerHour, notti_sotto_6h_14gg: a.sleep.shortNights14 },
     malesseri: {
@@ -123,25 +126,22 @@ Rispondi SEMPRE in italiano. Basati solo sui dati JSON forniti: se un dato manca
 Cita numeri precisi (con unità). Scrivi sempre le durate in ore e minuti (es. 7h10, 45 min), mai in ore decimali. Non fare diagnosi mediche: se i dati suggeriscono un problema di salute, consiglia di consultare un medico.
 Formato: testo semplice, elenchi con "•", niente markdown con asterischi o titoli con #.`;
 
-const PERSONA_PROMPTS = {
-  quant: 'Stile: Analista Quantitativo. Chirurgico, statistico: delta %, z-score, deviazioni standard, baseline. Compatto, zero retorica.',
-  sergeant: 'Stile: Sergente Istruttore. Spietato, sarcastico, diretto. Smonta ogni scusa su sonno e allenamenti saltati. Frasi brevi e taglienti. Il bersaglio sono le abitudini, mai la persona.',
-  strategist: 'Stile: Longevity & Performance Strategist. Proattivo, orientato al lungo termine (mesi/anni): collega i dati a longevità, prevenzione infortuni e picco di forma. Prescrizioni concrete e prioritarie.',
-};
+// One voice (merge of the former analyst, drill sergeant and strategist)
+const STYLE = 'Stile: coach esperto e diretto. Analitico ma comprensibile: pochi numeri ben scelti, sempre spiegati in parole semplici. Onesto anche quando i dati non sono buoni, senza sarcasmo né giri di parole. Collega le scelte di oggi ai risultati di lungo periodo (mezza maratona, salute, prevenzione degli infortuni). Consigli concreti, in ordine di priorità.';
 
 const TASKS = {
-  judge: 'AI LIFE & BODY JUDGE: dai un giudizio d’insieme su salute, recupero, sonno, stress e allenamento (piano mezza compreso) ragionando sulle cause. Collega i dati tra loro invece di elencarli (es. recupero in calo con carico stabile → la fatica viene da sonno o stress; corse facili troppo veloci → fatica senza base). Pochissimi numeri: al massimo 2-3, solo se decisivi; mai elenchi di valori, z-score o sigle non spiegate. La FC ottica dell’orologio sbaglia di qualche battito: non trarre conclusioni da differenze minime. Struttura: una frase di verdetto; "Il quadro:" 2-3 punti di analisi causa-effetto; "Cosa funziona:" 1-2 punti; "Cosa cambierei:" 2-3 consigli concreti; "Oggi:" la sessione o il riposo ideale e perché. Questo stile vale qualunque sia la personalità, che cambia solo il tono. Massimo 230 parole.',
-  summary: 'COME STAI: racconta il mio stato complessivo come farebbe una persona esperta che conosce bene i miei dati, in modo interpretativo e poco tecnico. Usa soprattutto "riepilogo" (ieri, stanotte, oggi_finora, settimana) e il resto dei dati come contesto. Focus su salute, sonno, stress, energia e recupero; nomina l’allenamento solo se spiega qualcosa. Niente sigle (HRV, TSB, ACWR, z-score) senza tradurle in parole semplici, pochi numeri e solo quelli che contano. Struttura: una frase di sintesi; "Ieri:" (giornata e come si è chiusa); "Stanotte:"; "Oggi:" SOLO se riepilogo.oggi_disponibile è true, altrimenti non nominare la giornata di oggi oltre al risveglio; "Settimana:" (tendenze e cosa le spiega); "Per oggi:" 2-3 consigli pratici di stile di vita. Massimo 230 parole. Questo stile semplice vale qualunque sia la personalità impostata, che ne cambia solo il tono.',
+  judge: 'AI LIFE & BODY JUDGE: dai un giudizio d’insieme su salute, recupero, sonno, stress e allenamento (piano mezza compreso) ragionando sulle cause. Collega i dati tra loro invece di elencarli (es. recupero in calo con carico stabile → la fatica viene da sonno o stress; corse facili troppo veloci → fatica senza base). Pochissimi numeri: al massimo 2-3, solo se decisivi; mai elenchi di valori, z-score o sigle non spiegate. La FC ottica dell’orologio sbaglia di qualche battito: non trarre conclusioni da differenze minime. Struttura: una frase di verdetto; "Il quadro:" 2-3 punti di analisi causa-effetto; "Cosa funziona:" 1-2 punti; "Cosa cambierei:" 2-3 consigli concreti; "Oggi:" la sessione o il riposo ideale e perché. Massimo 230 parole.',
+  summary: 'COME STAI: racconta il mio stato complessivo come farebbe una persona esperta che conosce bene i miei dati, in modo interpretativo e poco tecnico. Usa soprattutto "riepilogo" (ieri, stanotte, oggi_finora, settimana) e il resto dei dati come contesto. Focus su salute, sonno, stress, energia e recupero; nomina l’allenamento solo se spiega qualcosa. Niente sigle (HRV, TSB, ACWR, z-score) senza tradurle in parole semplici, pochi numeri e solo quelli che contano. Struttura: una frase di sintesi; "Ieri:" (giornata e come si è chiusa); "Stanotte:"; "Oggi:" SOLO se riepilogo.oggi_disponibile è true, altrimenti non nominare la giornata di oggi oltre al risveglio; "Settimana:" (tendenze e cosa le spiega); "Per oggi:" 2-3 consigli pratici di stile di vita. Massimo 230 parole. ',
   sleep: 'AI SLEEP COACH: analizza architettura del sonno (profondo, REM, veglia), debito, regolarità degli orari, legame tra ore di sonno e HRV, effetto di allenamenti serali e stress notturno. Chiudi con prescrizioni concrete e personalizzate (orario di letto preciso calcolato dalla sveglia media). Massimo 230 parole.',
   illness: 'AI HEALTH DETECTIVE: analizza gli episodi di malessere rilevati (malattia, sovraccarico, debito di sonno, stress), il loro contesto (carico e sonno prima, allenamenti durante, tempi di rientro) e lo stato attuale. Individua i trigger ricorrenti e dai un protocollo di prevenzione e di rientro. Ricorda che è un’analisi statistica e non una diagnosi. Massimo 230 parole.',
   coach: 'AI COACH CORSA E MEZZA MARATONA. Se c’è una sessione da analizzare, criticala per prima (ritmo, FC, deriva, zone, contesto di sonno e HRV). Poi, se il piano mezza (A 1:50, B 1:54, C 1:59, ritmi legati all’obiettivo attuale) è attivo: valuta la settimana corrente e le sessioni abbinate (aderenza a distanza, ritmi dei blocchi, FC di controllo), la chiave da recuperare se c’è, decidi se fare la seconda uscita facoltativa in base a readiness, carico e malesseri e applica le regole del piano (chiave saltata → recuperabile entro il mercoledì successivo con una corsa simile, poi ripeti la settimana, 2 saltate di fila → scendi di un obiettivo, niente gambe pesanti nelle 48 h prima delle chiavi, gel dai lunghi della settimana 6, FC riposo +5 per 3 giorni → alleggerisci). Quindi il macro-ciclo: PMC, ACWR, distribuzione 80/20, efficienza aerobica e deriva cardiaca, corse facili troppo forti, rischio di overtraining. Chiudi con la prossima uscita: giorno, km, ritmi (min/km) e FC precisi. Massimo 300 parole.',
-  hybrid: 'AI HYBRID STRATEGIST: valuta l’equilibrio tra forza e resistenza, i conflitti di interferenza e quando inserire le sedute di pesi rispetto ai lunghi e all’andamento HRV. Proponi una settimana tipo. Massimo 220 parole.',
+  hybrid: 'AI HYBRID STRATEGIST: valuta l’equilibrio tra forza e resistenza, i conflitti di interferenza e quando inserire le sedute di pesi rispetto ai lunghi e all’andamento HRV. Tieni conto della scheda palestra (due manubri da 12 kg, carico fisso, progressione a livelli) e proponi una settimana tipo. Massimo 220 parole.',
 };
 
 export const INSIGHT_KEYS = ['readiness', 'longevity', 'hrvRhr', 'sleep', 'ans', 'pmc', 'ef', 'zones', 'race', 'runs', 'hybrid', 'volume', 'planOverview', 'planWeek', 'planGates', 'illnessNow', 'illnessTimeline', 'illnessPatterns'];
 
-export function systemFor(persona) {
-  return `${BASE}\n${PERSONA_PROMPTS[persona] ?? PERSONA_PROMPTS.quant}`;
+export function systemFor() {
+  return `${BASE}\n${STYLE}`;
 }
 
 export function taskPrompt(task, a, extra = {}) {

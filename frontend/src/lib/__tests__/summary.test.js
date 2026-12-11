@@ -25,7 +25,8 @@ describe('Come stai', () => {
     const ds = generateDemo('balanced');
     const unsynced = { ...ds, days: ds.days.map((d, i, arr) => (i === arr.length - 1 ? { date: d.date } : d)), intraday: null };
     const s = dailySummary(computeAnalytics(unsynced, { rangeDays: 30 }), at(9));
-    expect(s.chip).toBe('Dati parziali');
+    expect(s.score).toBeNull(); // no score for today without last night's data
+    expect(['Dati parziali', 'Possibile malessere']).toContain(s.chip); // an active illness episode from the previous days still leads
     expect(s.sections[1].text[0]).toMatch(/non risulta ancora sincronizzata/);
   });
 });

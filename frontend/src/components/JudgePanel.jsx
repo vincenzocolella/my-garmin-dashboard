@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Cpu, Gavel, Loader2, Sparkles } from 'lucide-react';
 import { aiTime, cachedAI, dataFingerprint, storeAI } from '../lib/ai';
-import { judgeText, PERSONAS } from '../lib/insights';
+import { judgeText } from '../lib/insights';
 import { Button, useAI } from './ui';
 
 const CACHE_KEY = 'bio-os-judge-v1';
@@ -18,7 +18,7 @@ const readCache = () => {
  * `ready` turns true once fresh data has loaded, and the judgement is regenerated once per app opening.
  * Meanwhile the last saved judgement is shown, marked as such.
  */
-export function JudgePanel({ trigger, onPersona, ready }) {
+export function JudgePanel({ trigger, ready }) {
   const ai = useAI();
   const [open, setOpen] = useState(false);
   const judgeKey = (p) => (ai.analytics ? `judge:${p}:${dataFingerprint(ai.analytics)}` : '');
@@ -123,14 +123,6 @@ export function JudgePanel({ trigger, onPersona, ready }) {
           {!open && <span className="truncate text-xs text-gray-500">{loading ? <span className="inline-flex items-center gap-1 text-cyan"><Loader2 size={11} className="animate-spin" />aggiorno il giudizio…</span> : firstLine}</span>}
           <ChevronDown size={14} className={`ml-auto shrink-0 text-gray-500 transition ${open ? 'rotate-180' : ''}`} />
         </button>
-        <div className="flex flex-wrap gap-1">
-          {Object.entries(PERSONAS).map(([key, p]) => (
-            <button key={key} type="button" title={p.desc} onClick={() => onPersona(key)}
-              className={`rounded-md border px-2 py-1 text-[11px] transition ${persona === key ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-edge text-gray-400 hover:text-gray-200'}`}>
-              {p.label}
-            </button>
-          ))}
-        </div>
         <Button variant="primary" onClick={run} disabled={loading}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
           {ai.available ? 'Giudica' : 'Giudica (euristico)'}
@@ -143,7 +135,7 @@ export function JudgePanel({ trigger, onPersona, ready }) {
             {loading && !result ? 'Analisi dei dati in corso…' : result ?? heuristic}
           </div>
           <div className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-600">
-            {result ? <><Sparkles size={10} className="text-cyan" />AI · {PERSONAS[persona].label}{savedAt && ` · ${savedAt}`}{stale && ' · giudizio precedente, aggiornamento in corso'}</> : <><Cpu size={10} />motore euristico · {PERSONAS[persona].label}</>}
+            {result ? <><Sparkles size={10} className="text-cyan" />generato da AI{savedAt && ` alle ${savedAt}`}{stale && ' · giudizio precedente, aggiornamento in corso'}</> : <><Cpu size={10} />motore euristico</>}
           </div>
         </div>
       )}

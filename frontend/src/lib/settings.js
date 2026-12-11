@@ -12,7 +12,6 @@ export const DEFAULT_SETTINGS = {
   geminiModel: 'gemini-3.8-flash',
   openaiKey: '',
   openaiModel: 'gpt-5-mini',
-  persona: 'quant',
   pollMinutes: 10,
   maxHr: '',
   restHr: '',

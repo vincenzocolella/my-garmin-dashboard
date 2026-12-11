@@ -102,7 +102,7 @@ export const INFO = {
   },
   planRace: {
     what: 'Dove sei oggi rispetto agli obiettivi A/B/C della mezza, con passaggi intermedi e strategia di gara.',
-    how: 'Stima di oggi: formula VDOT di Daniels/Gilbert sul VO2max Garmin (o sul miglior sforzo recente), penalizzata se corri meno di 40 km a settimana (+7% sulla mezza); accanto la previsione Garmin. Un obiettivo è “alla portata” se la stima è entro un minuto dal suo tempo. Tempi riferiti ai cartelli ufficiali; i ritmi sono quelli da leggere sul Garmin (misura circa lo 0,6% in più).',
+    how: 'Stima di oggi: formula VDOT di Daniels/Gilbert sul tuo miglior sforzo degli ultimi 6 mesi (corsa intera o tratto più veloce di 5 o 10 km nei lap), penalizzata se corri meno di 40 km a settimana (+7% sulla mezza). Il VO2max e le previsioni dell’orologio non sono usati: nel tuo caso sovrastimano le prestazioni reali. Un obiettivo è “alla portata” se la stima è entro un minuto dal suo tempo. Tempi riferiti ai cartelli ufficiali; i ritmi sono quelli da leggere sul Garmin (misura circa lo 0,6% in più).',
     read: 'Parti prudente: nessun km sotto 5:31 prima del km 16.',
   },
   planRules: { what: 'Le regole del piano originale.', how: 'Applicate automaticamente dall’AI Plan Coach ai tuoi dati.', read: '' },
@@ -135,6 +135,11 @@ export const INFO = {
 
 // New cards
 Object.assign(INFO, {
+  gymPlan: {
+    what: 'La tua scheda di forza a casa: due sedute alternate (A e B) con due manubri da 12 kg, sempre lo stesso carico.',
+    how: 'Esercizi a coppie per risparmiare tempo. Con un carico fisso si progredisce in tre modi, in quest’ordine: più ripetizioni, poi tempo più lento o pause, poi una variante più difficile (i 3 livelli di ogni esercizio). Gli esercizi a una gamba, i polpacci e il lavoro laterale sono scelti per la corsa.',
+    read: 'Quando chiudi tutte le serie al massimo delle ripetizioni con 1–2 ripetizioni ancora in canna, la seduta dopo passa al livello successivo. Mai pesi nelle 48 ore prima del lungo o di un controllo.',
+  },
   runDetail: {
     what: 'Analisi completa della corsa selezionata: parziali km per km, gestione dello sforzo, zone, confronto con le uscite simili e risposta del tuo corpo.',
     how: 'Dai lap da 1 km: passo e FC per km, metà distanza per lo split, deviazione standard del passo per la regolarità. Il confronto usa le uscite dello stesso tipo (facile, lungo, qualità) dei 90 giorni precedenti. Il contesto viene dai dati giornalieri di quel giorno e del giorno dopo.',

@@ -162,11 +162,11 @@ function Race({ a }) {
   const est = half?.model ?? null;
   const reach = est ? RACE_GOALS.find((g) => est <= goalSec(g.time) + 59) : null;
   return (
-    <Card title={`Gara · ${raceDay}`} subtitle={`Dove sei oggi rispetto agli obiettivi · stima da ${rc.vdotSource}`} icon={Medal} insightKey="race" info="planRace">
+    <Card title={`Gara · ${raceDay}`} subtitle={rc.effort ? `Dove sei oggi rispetto agli obiettivi · stima dal tuo miglior sforzo recente (${rc.vdotSource})` : 'Serve una corsa recente a ritmo sostenuto per stimare la mezza'} icon={Medal} insightKey="race" info="planRace">
       <div className="mb-3 grid grid-cols-3 gap-3">
-        <Kpi label="Stima mezza oggi" value={fmtDuration(est)} sub={half?.pace ? `${fmtPace(half.pace)}/km` : undefined} tone={reach ? (reach.label.startsWith('A') ? 'good' : 'warn') : 'bad'} />
-        <Kpi label="Garmin" value={half?.garmin ? fmtDuration(half.garmin) : '—'} />
-        <Kpi label="VO2max" value={fmt(rc.vo2max, 1)} sub={`${fmt(rc.weeklyKm, 1)} km/sett`} />
+        <Kpi label="Stima mezza oggi" value={fmtDuration(est)} sub={half?.potential && half.potential < est - 30 ? `potenziale ${fmtDuration(half.potential)} con più volume` : half?.pace ? `${fmtPace(half.pace)}/km` : undefined} tone={reach ? (reach.label.startsWith('A') ? 'good' : 'warn') : 'bad'} />
+        <Kpi label="Riferimento" value={rc.effort ? fmtDuration(rc.effort.time) : '—'} sub={rc.effort ? `${fmt(rc.effort.km, 1)} km · ${fmtDay(rc.effort.date)}` : undefined} />
+        <Kpi label="Volume" value={fmt(rc.weeklyKm, 1)} unit="km/sett" tone={rc.weeklyKm < 25 ? 'warn' : undefined} sub="sotto 40 la stima è penalizzata" />
       </div>
       <div className="space-y-2">
         {RACE_GOALS.map((g) => {

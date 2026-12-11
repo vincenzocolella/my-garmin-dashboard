@@ -2,15 +2,14 @@
 // Used when no AI provider is configured, and as instant "first draft" before an AI call.
 import { PLAN_START, RACE_DATE, RACE_GOALS } from './planData';
 import { summaryText } from './summary';
-import { clamp, diffDays, fmt, fmtDuration, fmtH, fmtPace, isNum, mean, round, signed } from './util';
+import { clamp, diffDays, fmt, fmtDay, fmtDuration, fmtH, fmtPace, isNum, mean, round, signed } from './util';
 
+/** One voice: analytical but plain, direct without sarcasm, mindful of the long term (merge of the former three). */
 export const PERSONAS = {
-  quant: { label: 'Analista Quantitativo', short: 'Quant', desc: 'Chirurgico, statistico: delta, z-score, deviazioni standard.' },
-  sergeant: { label: 'Sergente Istruttore', short: 'Sergente', desc: 'Spietato e sarcastico. Nessuna scusa su sonno e allenamenti saltati.' },
-  strategist: { label: 'Longevity & Performance Strategist', short: 'Strategist', desc: 'Proattivo, orientato all’ottimizzazione a lungo termine.' },
+  coach: { label: 'Coach', short: 'Coach', desc: 'Analitico ma comprensibile, diretto senza sarcasmo, attento al lungo periodo.' },
 };
+export const PERSONA = 'coach';
 
-const SEV = { 3: 'CRITICO', 2: 'ATTENZIONE', 1: 'NOTA', 0: 'OK' };
 const toneOf = (sev) => (sev >= 3 ? 'bad' : sev === 2 ? 'warn' : sev === 1 ? 'info' : 'good');
 
 // --------------------------------------------------------------------- derived helpers
@@ -211,7 +210,7 @@ export function cardInsights(a) {
   const goals = RACE_GOALS.map((g) => [g.label[0], Number(g.time.split(':')[0]) * 3600 + Number(g.time.split(':')[1]) * 60]);
   const hit = isNum(est) ? goals.find(([, t]) => est <= t + 59) : null;
   out.race = {
-    text: !isNum(est) ? 'Serve il VO2max o una corsa recente per stimare la mezza.'
+    text: !isNum(est) ? 'Serve una corsa recente a ritmo sostenuto per stimare la mezza.'
       : hit?.[0] === 'A' ? `Oggi vali circa ${fmtDuration(est)}: l’A è già nelle gambe, il piano serve a tenerlo fino al km 21.`
       : hit ? `Oggi vali circa ${fmtDuration(est)}, da obiettivo ${hit[0]}: per l’A (${RACE_GOALS[0].time}) mancano circa ${Math.round((est - goals[0][1]) / 60)} minuti.`
       : `Oggi vali circa ${fmtDuration(est)}, sopra anche l’obiettivo C: costruisci volume prima di pensare al ritmo.`,
@@ -235,22 +234,13 @@ export function cardInsights(a) {
 // --------------------------------------------------------------------- persona rendering
 function render(list, persona, header, footer) {
   const lines = [header];
-  if (!list.length) lines.push(persona === 'sergeant' ? 'Nessun problema rilevato. Sospetto. Continua così e non farmi cambiare idea.' : 'Nessuna anomalia significativa rilevata.');
-  for (const x of list) {
-    if (persona === 'quant') lines.push(`• [${SEV[x.sev]}] ${x.fact} → ${x.advice}.`);
-    else if (persona === 'sergeant') lines.push(`• ${x.fact[0].toUpperCase()}${x.fact.slice(1)}. ${x.jab} → ${x.advice}.`);
-    else lines.push(`• ${x.fact[0].toUpperCase()}${x.fact.slice(1)}: ${x.longTerm}. Strategia: ${x.advice}.`);
-  }
+  if (!list.length) lines.push('Nessuna anomalia significativa.');
+  for (const x of list) lines.push(`• ${x.fact[0].toUpperCase()}${x.fact.slice(1)} → ${x.advice}.${x.sev >= 3 && x.longTerm ? ` (${x.longTerm})` : ''}`);
   if (footer) lines.push('', footer);
   return lines.join('\n');
 }
 
-const openers = {
-  quant: (a) => `REPORT QUANTITATIVO · ${a.latestDate} · finestra ${a.rangeDays}gg · readiness ${fmt(a.readiness.score)} (${signed(a.readiness.delta)} vs μ30)`,
-  sergeant: (a, worst) =>
-    worst >= 3 ? 'ATTENTI! Ho visto i tuoi dati e non mi piacciono. Per niente.' : worst === 2 ? 'Riposo! Non male, ma non ti ho chiesto “non male”.' : 'Oggi non ho materiale per umiliarti. Goditela, non durerà.',
-  strategist: (a) => `Visione strategica · longevity index ${fmt(a.longevity.score)}/100 · readiness ${fmt(a.readiness.score)}.`,
-};
+const opener = (a, worst = 0) => `Analisi del ${fmtDay(a.latestDate)} · ${worst >= 3 ? 'ci sono segnali da non ignorare' : worst === 2 ? 'qualche punto da sistemare' : 'nessun allarme'}`;
 
 export function nextSession(a) {
   const r = a.readiness.score ?? 80;
@@ -325,11 +315,6 @@ function diagnosis(a) {
   return 'Recupero e carico sono in equilibrio: stai lavorando nella zona giusta, il compito è non rompere questo equilibrio.';
 }
 
-const JUDGE_OPEN = {
-  quant: (a) => `ANALISI · ${a.latestDate}`,
-  sergeant: (a, worst) => openers.sergeant(a, worst),
-  strategist: () => 'Visione d’insieme',
-};
 
 export function judgeText(a, persona) {
   const f = findings(a);
@@ -340,9 +325,9 @@ export function judgeText(a, persona) {
   const good = f.filter((x) => x.sev === 0 && !(recoveryLow && ['tsb', 'acwr'].includes(x.id))).slice(0, 2);
   const n = nextSession(a);
   const planOn = a.plan && a.today >= PLAN_START && a.today <= RACE_DATE;
-  const flavor = (x) => (persona === 'sergeant' ? ` ${x.jab}` : persona === 'strategist' && x.longTerm ? ` Nel lungo periodo: ${x.longTerm}.` : '');
+  const flavor = (x) => (x.sev >= 3 && x.longTerm ? ` Nel lungo periodo: ${x.longTerm}.` : '');
   const cap = (t) => `${t[0].toUpperCase()}${t.slice(1)}`;
-  const lines = [JUDGE_OPEN[persona]?.(a, worst) ?? JUDGE_OPEN.quant(a), '', diagnosis(a)];
+  const lines = [opener(a, worst), '', diagnosis(a)];
 
   lines.push('', 'IL QUADRO');
   if (bad.length) bad.forEach((x) => lines.push(`• ${cap(meaningOf(x))}.${flavor(x)}`));
@@ -364,7 +349,7 @@ export function judgeText(a, persona) {
   (advice.length ? advice : ['niente di sostanziale: mantieni orari di sonno e progressione attuali']).forEach((t) => lines.push(`• ${cap(t)}.`));
 
   const why = n.plain ?? n.why;
-  lines.push('', persona === 'sergeant' ? `ORDINE DEL GIORNO: ${n.title}. ${cap(why)}. Esegui.` : `OGGI\n• ${n.title}: ${why}.`);
+  lines.push('', `OGGI\n• ${n.title}: ${why}.`);
   return lines.join('\n');
 }
 
@@ -391,10 +376,10 @@ export function coachText(a, persona, run) {
   const f = findings(a).filter((x) => x.area === 'run');
   const n = nextSession(a);
   const planSev = planOn ? (p.consecutiveMissed >= 2 || a.illness.current.active ? 3 : p.consecutiveMissed ? 2 : 0) : 0;
-  const header = `${openers[persona](a, Math.max(planSev, ...f.map((x) => x.sev)))}\nRischio overtraining: ${overtrainingRisk(a)}/100 · CTL ${fmt(a.pmc.latest?.ctl, 1)} · TSB ${fmt(a.pmc.latest?.tsb, 1)} · ${fmt(a.race.weeklyKm, 1)} km/sett`;
+  const header = `${opener(a, Math.max(planSev, ...f.map((x) => x.sev)))}\nRischio overtraining: ${overtrainingRisk(a)}/100 · CTL ${fmt(a.pmc.latest?.ctl, 1)} · TSB ${fmt(a.pmc.latest?.tsb, 1)} · ${fmt(a.race.weeklyKm, 1)} km/sett`;
   const critique = run ? `\n\nCRITICA SESSIONE\n${sessionCritique(a, run)}` : '';
   const plan = planOn ? `\n\n${planLines(a).join('\n')}` : '';
-  const footer = persona === 'sergeant' ? `ORDINE: ${n.title}. Motivo: ${n.why}. Esegui.` : `PROSSIMA USCITA\n• ${n.title}\n  motivo: ${n.why}`;
+  const footer = `PROSSIMA USCITA\n• ${n.title}\n  motivo: ${n.why}`;
   return render(f, persona, `${header}${critique}${plan}\n\nCARICO E INTENSITÀ`, footer);
 }
 
@@ -407,9 +392,10 @@ export function hybridText(a, persona) {
     `Lungo di ${dayName(longDow)}: leg day non prima di ${dayName(longDow + 2)} e non oltre ${dayName(longDow - 3)}.`,
     'Qualità e lower body nello stesso giorno (corsa al mattino, pesi ≥ 6 h dopo) per concentrare la fatica e liberare i giorni facili.',
     (a.readiness.hrvZ ?? 0) <= -1 ? 'HRV sotto baseline: questa settimana solo upper body e core, riduci il volume lower del 30%.' : 'HRV stabile: mantieni 2 sedute di forza (1 lower pesante, 1 full body leggera).',
-    'Lower body: 3-5 ripetizioni pesanti (RPE 7-8) per massimizzare la forza con il minimo danno muscolare per la corsa.',
+    'Scheda palestra con carico fisso (2 × 12 kg): progredisci con ripetizioni, tempo lento e varianti a una gamba (i livelli della scheda), non con il peso.',
+    'Polpacci, affondo laterale e plank laterale non sono accessori: per la mezza contano quanto squat e stacchi.',
   ];
-  return render(f, persona, openers[persona](a, Math.max(0, ...f.map((x) => x.sev))), `PIANO DI INTEGRAZIONE\n${plan.map((p) => `• ${p}`).join('\n')}`);
+  return render(f, persona, opener(a, Math.max(0, ...f.map((x) => x.sev))), `PIANO DI INTEGRAZIONE\n${plan.map((p) => `• ${p}`).join('\n')}`);
 }
 
 // --------------------------------------------------------------------- heuristic chat
@@ -441,7 +427,7 @@ export function chatAnswer(a, question) {
     return `Ultimi 7 giorni: media ${fmtH(a.sleep.avg7)}, debito ${fmtH(a.sleep.debt7)}, efficienza ${fmt(a.sleep.efficiency7, 1)}%, deep ${fmt(a.sleep.deepPct7, 0)}%, REM ${fmt(a.sleep.remPct7, 0)}%. ${(a.sleep.debt7 ?? 0) >= 3 ? 'Recupera anticipando l’orario di letto, non con sonnellini lunghi.' : 'Quantità adeguata.'}`;
   if (/pesi|forza|palestra|squat|leg|gamb/.test(q)) return hybridText(a, 'quant');
   if (/gara|tempo|previs|mezza|maratona|10k|5k/.test(q))
-    return a.race.predictions.map((p) => `${p.label}: ${fmtDuration(p.model)} (${fmtPace(p.pace)}/km)${p.garmin ? ` · Garmin ${fmtDuration(p.garmin)}` : ''}`).join('\n') + `\nBasato su ${a.race.vdotSource}${isNum(a.race.vo2max) ? ` ${fmt(a.race.vo2max, 1)}` : ''} e ${fmt(a.race.weeklyKm, 1)} km/sett.`;
+    return a.race.effort ? a.race.predictions.map((p) => `${p.label}: ${fmtDuration(p.model)} (${fmtPace(p.pace)}/km)`).join('\n') + `\nStime dal tuo miglior sforzo recente (${a.race.vdotSource}) e da ${fmt(a.race.weeklyKm, 1)} km/sett, non dal VO2max dell’orologio.` : 'Serve una corsa recente a ritmo sostenuto per stimare i tempi di gara.';
   if (/hrv|stress|recuper|stanc|riposo|battery|come sto|stato/.test(q)) return summaryText(a);
   return `${judgeText(a, 'quant')}\n\n(motore euristico: per domande libere configura Gemini/OpenAI nelle impostazioni)`;
 }
@@ -450,12 +436,12 @@ export function chatAnswer(a, question) {
 export function sleepCoachText(a, persona) {
   const s = a.sleep;
   const ln = s.lastNight;
-  const lines = [openers[persona](a, (s.debt7 ?? 0) >= 6 ? 3 : (s.debt7 ?? 0) >= 3 ? 2 : 0), ''];
+  const lines = [opener(a, (s.debt7 ?? 0) >= 6 ? 3 : (s.debt7 ?? 0) >= 3 ? 2 : 0), ''];
   lines.push('ARCHITETTURA');
   if (ln) lines.push(`• Stanotte ${fmtH(ln.hours)}, score ${fmt(ln.score)}: profondo ${fmt((ln.deep / ln.total) * 100, 0)}%, REM ${fmt((ln.rem / ln.total) * 100, 0)}%, veglia ${fmt((ln.awake ?? 0) / 60, 0)} min.`);
   lines.push(`• Media 7 notti: ${fmtH(s.avg7)}, efficienza ${fmt(s.efficiency7, 1)}%, profondo ${fmt(s.deepPct7, 0)}% (ottimale 15-25%), REM ${fmt(s.remPct7, 0)}% (ottimale 20-25%).`);
   lines.push('', 'REGOLARITÀ');
-  lines.push(`• A letto in media alle ${s.bedtimeAvg ?? '—'} (± ${fmt(s.bedtimeSdMin)} min), sveglia alle ${s.wakeAvg ?? '—'} (± ${fmt(s.wakeSdMin)} min).${(s.bedtimeSdMin ?? 0) > 45 ? persona === 'sergeant' ? ' Orari da studente fuori sede: il tuo orologio biologico non sa più che fuso orario è.' : ' Variabilità oltre 45’: il ritmo circadiano ne risente più della durata stessa.' : ' Regolarità buona.'}`);
+  lines.push(`• A letto in media alle ${s.bedtimeAvg ?? '—'} (± ${fmt(s.bedtimeSdMin)} min), sveglia alle ${s.wakeAvg ?? '—'} (± ${fmt(s.wakeSdMin)} min).${(s.bedtimeSdMin ?? 0) > 45 ? ' Variabilità oltre 45’: il ritmo circadiano ne risente più della durata stessa.' : ' Regolarità buona.'}`);
   if (s.shortNights14) lines.push(`• ${s.shortNights14} notti sotto le 6 h nelle ultime 2 settimane.`);
   lines.push('', 'LEGAME SONNO → RECUPERO');
   if (isNum(s.sleepHrvCorr)) {
@@ -484,12 +470,12 @@ export function illnessText(a, persona) {
   const il = a.illness;
   const st = { ...il.stats, ...il.view.stats };
   const episodes = il.view.episodes;
-  const lines = [openers[persona](a, il.current.active ? 3 : st.count ? 1 : 0), ''];
+  const lines = [opener(a, il.current.active ? 3 : st.count ? 1 : 0), ''];
   lines.push('STATO ATTUALE');
   if (il.current.active) {
     const e = il.current.episode;
     lines.push(`• Segnali attivi${e ? ` da ${e.days} giorni (${e.label.toLowerCase()}, confidenza ${e.confidence}%)` : ' negli ultimi giorni'}: ${(il.current.today?.signals ?? []).join(', ') || 'deviazioni autonomiche'}.`);
-    lines.push(persona === 'sergeant' ? '• Oggi l’unico allenamento autorizzato è dormire. Se ti vedo con le ripetute ti radio io.' : '• Niente intensità finché FC a riposo e HRV non tornano in baseline per 2 giorni consecutivi.');
+    lines.push('• Niente intensità finché FC a riposo e HRV non tornano in baseline per 2 giorni consecutivi.');
   } else lines.push(`• Nessun segnale attivo: ${st.healthyStreak} giorni consecutivi nella norma.`);
   lines.push('', `STORICO (ultimi ${il.view.days} giorni)`);
   if (!episodes.length) lines.push('• Nessun episodio rilevato nel periodo.');

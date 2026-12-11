@@ -3,7 +3,6 @@ import { CheckCircle2, Download, Loader2, Upload, X, XCircle } from 'lucide-reac
 import { apiFetch } from '../lib/api';
 import { PROVIDERS } from '../lib/ai';
 import { SCENARIOS } from '../lib/scenarios';
-import { PERSONAS } from '../lib/insights';
 import { REPO_RAW } from '../lib/settings';
 import { Button } from './ui';
 
@@ -135,11 +134,6 @@ export function SettingsModal({ settings, onSave, onClose, onImport, onClearCach
               <Field label="Provider">
                 <select className={input} value={draft.aiProvider} onChange={set('aiProvider')}>
                   {Object.entries(PROVIDERS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-              </Field>
-              <Field label="Personalità predefinita">
-                <select className={input} value={draft.persona} onChange={set('persona')}>
-                  {Object.entries(PERSONAS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
                 </select>
               </Field>
             </div>
