@@ -117,3 +117,29 @@ describe('checkpoints: wide HR band, never the self-reported effort', () => {
     expect(after(350, 165).detail).toMatch(/più lento del ritmo obiettivo/);
   });
 });
+
+describe('sessions done early', () => {
+  // weeks 1-6 key sessions done; week 7 checkpoint (14-20 Dec) run on Saturday 12 Dec instead
+  const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-07', 15]]
+    .map(([d, km], i) => ({ id: 700 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
+  const easy = [1000, 420, 148];
+  const laps = [easy, easy, easy, ...Array.from({ length: 6 }, () => [1000, 335, 170]), easy, easy, easy];
+  const control = { id: 1, kind: 'run', date: '2026-12-12', start: '2026-12-12 09:00:00', distance: 12000, duration: laps.reduce((t, l) => t + l[1], 0), hard: true, laps };
+  const keyOfWeek = (weeks, n) => weeks.find((w) => w.week === n).sessions.find((s) => !s.optional);
+
+  it('the week-7 checkpoint run two days early counts for week 7 and is graded', () => {
+    const { weeks, gates, goal } = matchPlan([...keys, control], '2026-12-12');
+    const k7 = keyOfWeek(weeks, 7);
+    expect(k7.state).toBe('done');
+    expect(k7.match.early).toBe(true);
+    expect(gates[0].newGoal).toBe('B');
+    expect(goal).toBe('B');
+    expect(weeks.find((w) => w.week === 6).extra).toHaveLength(0); // not listed as an extra run of week 6
+  });
+  it('an easy Saturday run does not count early for next week’s sessions', () => {
+    const easyRun = { id: 2, kind: 'run', date: '2026-12-12', start: '2026-12-12 09:00:00', distance: 8000, duration: 8 * 420, hard: false };
+    const { weeks } = matchPlan([...keys, easyRun], '2026-12-12');
+    expect(weeks.find((w) => w.week === 7).sessions.every((s) => !s.match)).toBe(true);
+    expect(weeks.find((w) => w.week === 6).extra).toHaveLength(1);
+  });
+});

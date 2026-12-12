@@ -56,6 +56,7 @@ function Session({ s, compact }) {
             Garmin {fmtDay(run.date)} · {fmt(run.distance / 1000, 2)} km · {fmtDuration(run.duration)} · {fmtPace(run.pace)}/km · FC {fmt(run.avgHr)}
             <span className="ml-2 text-gray-500">somiglianza {Math.round(s.match.score * 100)}%</span>
             {s.match.late && <span className="ml-2 rounded bg-amber/15 px-1 text-amber">recuperata in ritardo</span>}
+            {s.match.early && <span className="ml-2 rounded bg-cyan/15 px-1 text-cyan">fatta in anticipo</span>}
           </div>
           {s.compliance?.notes.map((n, i) => (
             <div key={i} className={`mt-1 text-[11px] ${n.tone === 'good' ? 'text-emerald' : n.tone === 'warn' ? 'text-amber' : 'text-gray-400'}`}>{n.tone === 'good' ? '' : '• '}{n.text}</div>
@@ -109,6 +110,12 @@ function ThisWeek({ a }) {
       <div className="space-y-3">
         {w.sessions.map((s) => <Session key={s.id} s={s} />)}
       </div>
+      {p.early.length > 0 && (
+        <div className="mt-3 rounded-lg border border-cyan/40 bg-cyan/5 p-2">
+          <div className="mb-2 px-1 text-[11px] text-cyan">Già fatta in anticipo per la settimana {p.early[0].week}: conta per quella settimana{p.early.some((s) => p.gates.some((g) => g.runId === s.id && g.newGoal)) ? ' e il controllo è già valutato' : ''}.</div>
+          {p.early.map((s) => <Session key={s.id} s={s} compact />)}
+        </div>
+      )}
       {adv && (
         <div className={`mt-3 rounded-md border-l-2 ${TONE[advTone].border} bg-void/60 px-3 py-2 text-xs text-gray-300`}>
           <b className={TONE[advTone].text}>Seconda uscita: {{ do: 'consigliata', skip: 'meglio saltarla', later: 'dopo la chiave', optional: 'a sensazione' }[adv.verdict]}</b> · {adv.text}

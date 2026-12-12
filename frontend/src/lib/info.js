@@ -151,9 +151,9 @@ Object.assign(INFO, {
     read: 'Barre verdi più basse delle grigie = deficit; rosse = giorni in cui hai mangiato più di quanto hai consumato. Un calo di 0,2-0,5 kg a settimana è compatibile con la preparazione della mezza.',
   },
   gymPlan: {
-    what: 'La tua scheda di forza a casa: due sedute alternate (A e B) con due manubri da 12 kg, sempre lo stesso carico.',
-    how: 'Esercizi a coppie per risparmiare tempo. Con un carico fisso si progredisce in tre modi, in quest’ordine: più ripetizioni, poi tempo più lento o pause, poi una variante più difficile (i 3 livelli di ogni esercizio). Gli esercizi a una gamba, i polpacci e il lavoro laterale sono scelti per la corsa.',
-    read: 'Quando chiudi tutte le serie al massimo delle ripetizioni con 1–2 ripetizioni ancora in canna, la seduta dopo passa al livello successivo. Mai pesi nelle 48 ore prima del lungo o di un controllo.',
+    what: 'La tua scheda di forza a casa con i manubri: due sedute alternate (A e B), con poche gambe perché corri già tanto.',
+    how: 'Per le gambe restano solo gli esercizi che la corsa non allena: femorali, polpacci, glutei e stabilità laterale del bacino. Il resto è parte alta. Gli addominali li fai liberamente a fine seduta.',
+    read: 'Quando chiudi tutte le serie al massimo delle ripetizioni con 1–2 ripetizioni ancora in canna, la volta dopo aumenta il peso; se non puoi, passa al livello successivo dell’esercizio. Mai gambe nelle 48 ore prima del lungo o di un controllo.',
   },
   runDetail: {
     what: 'Analisi completa della corsa selezionata: parziali km per km, gestione dello sforzo, zone, confronto con le uscite simili e risposta del tuo corpo.',

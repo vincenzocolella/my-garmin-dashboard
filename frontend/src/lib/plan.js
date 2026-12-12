@@ -219,6 +219,8 @@ const fmtP = (sec) => (isNum(sec) ? `${Math.floor(sec / 60)}:${String(Math.round
 
 /** A missed key session can still be recovered in the first days of the following week (Mon–Wed). */
 export const RECOVERY_DAYS = 3;
+/** A session can also be done early: a run in the last days of the previous week (Fri–Sun) that week did not need. */
+export const EARLY_DAYS = 3;
 
 /**
  * Weeks in order: each uses the paces of the goal valid at that time; checkpoints move the goal one level
@@ -237,10 +239,14 @@ export function matchPlan(activities, today) {
     const w = { ...raw, runs: raw.runs.map((s) => resolveSession(s, goal)) };
     const weekState = w.end < today ? 'past' : w.start <= today ? 'current' : 'future';
     const weekRuns = runs.filter((a) => a.date >= w.start && a.date <= w.end);
+    // runs done early: last days of the previous week, not used there (that week was processed first)
+    const earlyRuns = runs.filter((a) => a.date >= addDays(w.start, -EARLY_DAYS) && a.date < w.start && !used.has(a.id));
     const pairs = [];
-    w.runs.forEach((s, si) => weekRuns.forEach((a) => {
+    w.runs.forEach((s, si) => [...weekRuns, ...earlyRuns].forEach((a) => {
+      const early = a.date < w.start;
       const score = matchScore(s, a);
-      if (score >= 0.5) pairs.push({ si, a, score: score + (s.optional ? 0 : 0.01) }); // key session wins ties
+      // key session wins ties; a run inside the week wins over one done early
+      if (score >= (early ? 0.75 : 0.5)) pairs.push({ si, a, early, score: score + (s.optional ? 0 : 0.01) - (early ? 0.02 : 0) });
     }));
     pairs.sort((x, y) => y.score - x.score);
     const assigned = {};
@@ -269,9 +275,9 @@ export function matchPlan(activities, today) {
         ? m.score >= 0.75 && m.a.distance / 1000 >= s.targetKm * 0.85 ? 'done' : 'partial'
         : weekState === 'past' ? (s.optional ? 'skipped' : 'missed') : weekState === 'current' ? 'todo' : 'future';
       const recoverable = state === 'missed' && today <= recoverUntil;
-      return { ...s, block, state, recoverable, recoverUntil, match: m ? { run: m.a, score: round(m.score, 2), late: Boolean(m.late) } : null, compliance: m ? compliance(s, m.a, block) : null };
+      return { ...s, block, state, recoverable, recoverUntil, match: m ? { run: m.a, score: round(m.score, 2), late: Boolean(m.late), early: Boolean(m.early) } : null, compliance: m ? compliance(s, m.a, block) : null };
     });
-    const week = { ...w, goal, weekState, sessions, extra: weekRuns.filter((a) => !used.has(a.id)) };
+    const week = { ...w, goal, weekState, sessions, weekRuns };
     weeks.push(week);
 
     // checkpoints of this week
@@ -295,6 +301,11 @@ export function matchPlan(activities, today) {
       }
     }
   }
+  // extra runs at the end: a run done early for the next week is not "extra" in its own week
+  weeks.forEach((w) => {
+    w.extra = w.weekRuns.filter((a) => !used.has(a.id));
+    delete w.weekRuns;
+  });
   return { weeks, gates, goal, history };
 }
 
@@ -363,6 +374,9 @@ export function planStatus(a) {
   // last week's key session, while it can still be recovered (or was just recovered)
   const prevWeek = weeks.find((w) => w.week === current.week - 1);
   const recovery = prevWeek?.sessions.find((s) => !s.optional && (s.recoverable || (s.match?.late && today <= s.recoverUntil))) ?? null;
+  // next week's sessions already done early (e.g. a checkpoint run a couple of days before its week)
+  const nextWeek = weeks.find((w) => w.week === current.week + 1);
+  const early = nextWeek ? nextWeek.sessions.filter((s) => s.match?.early).map((s) => ({ ...s, week: nextWeek.week })) : [];
 
   // habits from the last 8 weeks of Garmin data
   const recent = a.activities.filter((x) => diffDays(today, x.date) < 56);
@@ -404,6 +418,7 @@ export function planStatus(a) {
     weeks,
     current,
     recovery: recovery ? { ...recovery, week: prevWeek.week } : null,
+    early,
     weekNo: current.week,
     totalWeeks: weeks.length,
     daysToRace: diffDays(RACE_DATE, today),

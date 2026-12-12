@@ -3,7 +3,7 @@ import { AlertTriangle, ChevronDown, ClipboardList, Dumbbell, GitCompareArrows, 
 import { C, Radar, TimeChart } from '../components/charts/Charts';
 import { AIBox, Card, Kpi, Legend } from '../components/ui';
 import { FOCUS_OPTIONS } from '../lib/analytics';
-import { GYM_LOAD, GYM_PLAN, GYM_RULES } from '../lib/gymPlan';
+import { GYM_PLAN, GYM_RULES } from '../lib/gymPlan';
 import { hybridText } from '../lib/insights';
 import { fmt, fmtDay, fmtDuration } from '../lib/util';
 
@@ -16,11 +16,8 @@ function GymPlanCard({ a }) {
   const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
   const li = DAYS.indexOf(longDay);
   const dayAt = (d) => DAYS[(li + d + 7) % 7];
-  const letters = {};
-  plan.exercises.forEach((e) => (letters[e.pair] = (letters[e.pair] ?? 0) + 1));
-  const seen = {};
   return (
-    <Card title="Scheda palestra" subtitle={`${GYM_LOAD} · 2 sedute a settimana`} icon={ClipboardList} info="gymPlan" className="lg:col-span-3">
+    <Card title="Scheda palestra" subtitle="Manubri · 2 sedute a settimana, alternate" icon={ClipboardList} info="gymPlan" className="lg:col-span-3">
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -33,9 +30,8 @@ function GymPlanCard({ a }) {
             <span className="text-[11px] text-gray-500">{plan.focus}</span>
           </div>
           <ol className="space-y-2">
-            {plan.exercises.map((e) => {
-              seen[e.pair] = (seen[e.pair] ?? 0) + 1;
-              const tag = letters[e.pair] > 1 ? `${e.pair}${'abc'[seen[e.pair] - 1]}` : `${e.pair}`;
+            {plan.exercises.map((e, idx) => {
+              const tag = `${idx + 1}`;
               const id = `${sheet}-${e.name}`;
               return (
                 <li key={id} className="rounded-lg border border-edge bg-void/50">
@@ -47,24 +43,28 @@ function GymPlanCard({ a }) {
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="num block text-xs font-semibold text-gray-200">{e.sets}</span>
-                      <span className="block text-[10px] text-gray-500">{e.load}</span>
+                      {e.load && <span className="block text-[10px] text-gray-500">{e.load}</span>}
                     </span>
                     <ChevronDown size={14} className={`mt-1 shrink-0 text-gray-500 transition ${open[id] ? 'rotate-180' : ''}`} />
                   </button>
                   {open[id] && (
                     <div className="border-t border-edge px-3 pb-3 pt-2 text-xs leading-relaxed text-gray-300">
                       <p>{e.how}</p>
-                      <div className="mt-2 text-[10px] uppercase tracking-[0.16em] text-gray-500">Livelli · passa al successivo quando chiudi tutte le serie al massimo delle ripetizioni</div>
-                      <ol className="mt-1 space-y-0.5">
-                        {e.levels.map((l, i) => <li key={l}><b className="num text-cyan">{i + 1}.</b> {l}</li>)}
-                      </ol>
+                      {e.levels.length > 0 && (
+                        <>
+                          <div className="mt-2 text-[10px] uppercase tracking-[0.16em] text-gray-500">Livelli · quando non puoi aumentare il peso, passa al successivo</div>
+                          <ol className="mt-1 space-y-0.5">
+                            {e.levels.map((l, i) => <li key={l}><b className="num text-cyan">{i + 1}.</b> {l}</li>)}
+                          </ol>
+                        </>
+                      )}
                     </div>
                   )}
                 </li>
               );
             })}
           </ol>
-          <p className="mt-2 text-[11px] text-gray-500">Stesso numero = coppia: alterna una serie dell’uno e una dell’altro. Tocca un esercizio per esecuzione e livelli.</p>
+          <p className="mt-2 text-[11px] text-gray-500">Tocca un esercizio per esecuzione e livelli.</p>
         </div>
         <div className="space-y-3">
           <div className="rounded-lg border border-cyan/30 bg-cyan/5 p-3 text-xs text-gray-300">

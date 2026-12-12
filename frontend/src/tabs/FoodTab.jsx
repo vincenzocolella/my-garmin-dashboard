@@ -229,7 +229,7 @@ function PeriodCard({ a, period, diary }) {
   const [kg, setKg] = useState('');
   const rows = period.days.map((d) => ({ date: d.date, eaten: d.logged ? d.eaten.kcal : null, burned: d.target.expenditure.final ? d.target.expenditure.total : null, target: d.target.kcal }));
   return (
-    <Card title="Andamento" subtitle={`Mangiato contro consumato · ${a.rangeLabel}`} icon={TrendingDown} info="foodPeriod" className="lg:col-span-3">
+    <Card title="Andamento" subtitle={period.start > a.rangeStart ? `Mangiato contro consumato · dal ${period.start.slice(8)}/${period.start.slice(5, 7)}, primo giorno con pasti registrati` : `Mangiato contro consumato · ${a.rangeLabel}`} icon={TrendingDown} info="foodPeriod" className="lg:col-span-3">
       <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
         <Kpi label="Giorni registrati" value={`${period.logged}/${period.span}`} />
         <Kpi label="Mangiate (media)" value={fmt(period.avgEaten)} unit="kcal" />

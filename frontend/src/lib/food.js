@@ -143,8 +143,11 @@ export function analyzeDay(a, food, date, body, goalKey) {
 
 /** Period summary over the logged days of the selected range. */
 export function analyzePeriod(a, food, body, goalKey) {
+  // from the first day with meals logged (no empty weeks before the diary started), within the selected range
+  const firstLogged = Object.entries(food?.days ?? {}).filter(([, e]) => e?.items?.length).map(([d]) => d).sort()[0];
+  const start = firstLogged && firstLogged > a.rangeStart ? firstLogged : a.rangeStart;
   const dates = [];
-  for (let d = a.rangeStart; d <= a.today; d = addDays(d, 1)) dates.push(d);
+  for (let d = start; d <= a.today; d = addDays(d, 1)) dates.push(d);
   const days = dates.map((d) => analyzeDay(a, food, d, body, goalKey));
   const done = days.filter((d) => d.logged && d.date < a.today);
   const withBal = done.filter((d) => isNum(d.balance));
@@ -155,6 +158,7 @@ export function analyzePeriod(a, food, body, goalKey) {
     days,
     logged: done.length,
     span: dates.length - 1,
+    start,
     avgEaten: round(mean(done.map((d) => d.eaten.kcal))),
     avgBurned: round(mean(withBal.map((d) => d.target.expenditure.total))),
     avgBalance: round(mean(withBal.map((d) => d.balance))),

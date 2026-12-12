@@ -392,8 +392,8 @@ export function hybridText(a, persona) {
     `Lungo di ${dayName(longDow)}: leg day non prima di ${dayName(longDow + 2)} e non oltre ${dayName(longDow - 3)}.`,
     'Qualità e lower body nello stesso giorno (corsa al mattino, pesi ≥ 6 h dopo) per concentrare la fatica e liberare i giorni facili.',
     (a.readiness.hrvZ ?? 0) <= -1 ? 'HRV sotto baseline: questa settimana solo upper body e core, riduci il volume lower del 30%.' : 'HRV stabile: mantieni 2 sedute di forza (1 lower pesante, 1 full body leggera).',
-    'Scheda palestra con carico fisso (2 × 12 kg): progredisci con ripetizioni, tempo lento e varianti a una gamba (i livelli della scheda), non con il peso.',
-    'Polpacci, affondo laterale e plank laterale non sono accessori: per la mezza contano quanto squat e stacchi.',
+    'Gambe ridotte all’essenziale: femorali, polpacci, glutei e stabilità laterale, il resto lo fa la corsa.',
+    'Polpacci e affondo laterale non sono accessori: per la mezza proteggono tendine d’Achille e bacino.',
   ];
   return render(f, persona, opener(a, Math.max(0, ...f.map((x) => x.sev))), `PIANO DI INTEGRAZIONE\n${plan.map((p) => `• ${p}`).join('\n')}`);
 }
@@ -517,6 +517,7 @@ function planLines(a) {
   lines.push('', 'REGOLE DEL PIANO APPLICATE AI TUOI DATI');
   if (p.consecutiveMissed >= 2) lines.push(`• ${p.consecutiveMissed} uscite chiave saltate di fila: l’obiettivo scende a ${p.goal}. Ripeti la settimana prima di andare avanti.`);
   else if (p.consecutiveMissed === 1) lines.push('• Hai saltato l’ultima uscita chiave: ripeti quella settimana invece di saltare avanti.');
+  if (p.early?.length) lines.push(`• Già fatta in anticipo per la settimana ${p.early[0].week}: ${p.early.map((s) => s.title).join(', ')}.`);
   if (p.recovery?.recoverable) lines.push(`• Prima la chiave da recuperare (${p.recovery.title}, ${p.recovery.targetKm} km), poi quella di questa settimana: tienile ad almeno 3 giorni di distanza.`);
   if (a.illness.current.active) lines.push('• Segnali di malessere in corso: rimanda la chiave di 2-3 giorni, il piano assorbe lo spostamento.');
   if (p.rhrAlarm) lines.push('• FC a riposo +5 bpm per 3 giorni: alleggerisci questa settimana (regola del piano).');

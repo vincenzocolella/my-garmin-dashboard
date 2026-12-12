@@ -1,42 +1,41 @@
-// Home strength program: two 12 kg dumbbells, the same load all session long. Built on the original A/B program
-// (exercises kept where they still work), updated after ~2 months of training for a half-marathon runner:
-// single-leg variants where 24 kg became light, calves and lateral hip work added, progression without new weights.
+// Home strength program with dumbbells, two sessions (A/B). Legs reduced to what running does not train
+// (hamstrings, calves, glutes, lateral hip); quad-dominant work dropped because the runs already cover it.
+// Abs are done freely afterwards: each sheet ends with a generic "Esercizio addominale".
 
-export const GYM_LOAD = 'Due manubri da 12 kg, sempre gli stessi per tutta la seduta';
+export const GYM_LOAD = 'Manubri';
 
-/** Progression with a fixed load: reps → slower tempo / pauses → harder variant (levels). */
 export const GYM_RULES = [
-  { title: '2 sedute a settimana', text: 'Alterna A e B. Circa 45 minuti: 5 di riscaldamento, poi gli esercizi a coppie (fai una serie del primo, una del secondo, e così via) per risparmiare tempo.' },
-  { title: 'Carico fisso, progressione sui livelli', text: 'Quando chiudi tutte le serie al massimo delle ripetizioni con ancora 1–2 ripetizioni in canna, la volta dopo passi al livello successivo. Prima aumenti le ripetizioni, poi rallenti il tempo o aggiungi pause, infine cambi variante.' },
-  { title: 'Recuperi', text: '90 secondi dopo gli esercizi di gambe a una gamba, 60 secondi per tutto il resto. Le coppie lo rendono naturale.' },
-  { title: 'Incastro con la corsa', text: 'Scheda A a inizio settimana, B a metà settimana. Nessuna delle due nelle 48 ore prima del lungo o di un controllo. Se la qualità facoltativa cade nello stesso giorno della B, prima corri, poi i pesi almeno 6 ore dopo.' },
-  { title: 'Settimane dei controlli e della gara', text: 'Nelle settimane 7, 13, 15 e 18 fai solo una seduta, a inizio settimana, con 2 serie per esercizio. Nelle ultime due settimane prima della gara solo parte alta e core.' },
-  { title: 'Riscaldamento (5 minuti)', text: '2 giri senza pesi: 10 squat, 10 ponti glutei, 10 affondi indietro alternati, 10 cerchi con le braccia, 20 secondi di plank.' },
+  { title: '2 sedute a settimana', text: 'Alterna A e B. Circa 40 minuti, riscaldamento compreso.' },
+  { title: 'Progressione', text: 'Quando chiudi tutte le serie al massimo delle ripetizioni con ancora 1–2 ripetizioni in canna, la volta dopo aumenta il peso. Se non puoi, passa al livello successivo dell’esercizio.' },
+  { title: 'Recuperi', text: '60–90 secondi tra le serie.' },
+  { title: 'Incastro con la corsa', text: 'Scheda A a inizio settimana, B a metà settimana. Nessuna delle due nelle 48 ore prima del lungo o di un controllo.' },
+  { title: 'Settimane dei controlli e della gara', text: 'Nelle settimane 7, 13, 15 e 18 fai solo una seduta, a inizio settimana, con 2 serie per esercizio. Nelle ultime due settimane prima della gara solo parte alta.' },
+  { title: 'Riscaldamento (5 minuti)', text: '2 giri senza pesi: 10 ponti glutei, 10 affondi indietro alternati, 10 cerchi con le braccia, 10 rotazioni del busto.' },
 ];
+
+const ABS = { name: 'Esercizio addominale', sets: 'a scelta', load: '', how: 'L’esercizio per gli addominali che preferisci, fatto liberamente a fine seduta.', muscles: 'Addominali', levels: [], abs: true };
 
 export const GYM_PLAN = [
   {
     key: 'A',
     title: 'Scheda A',
-    focus: 'Gambe (ginocchio), spinta, polpacci',
+    focus: 'Spinta, femorali, polpacci',
     exercises: [
       {
-        name: 'Squat bulgaro',
-        sets: '3 × 8–12 per lato',
-        load: '1 manubrio per mano',
-        how: 'Piede posteriore appoggiato sul divano, piede davanti a circa un passo. Scendi dritto in 3 secondi finché il ginocchio posteriore sfiora il pavimento, poi risali spingendo col tallone davanti. Busto dritto, ginocchio davanti sopra il piede.',
-        muscles: 'Quadricipiti, glutei, adduttori',
-        levels: ['Split squat statico (se il bulgaro è ancora instabile)', 'Bulgaro con discesa in 3 s', 'Bulgaro “1 e ½”: scendi, risali a metà, riscendi, poi su'],
-        pair: 1,
-      },
-      {
         name: 'Floor press',
-        sets: '3 × 10–15',
+        sets: '3 × 8–12',
         load: '1 manubrio per mano',
-        how: 'Steso a terra con le ginocchia piegate, manubri all’altezza del petto, gomiti a 45° dal busto. Scendi finché i tricipiti toccano il pavimento, resta fermo 2 secondi, poi spingi forte verso l’alto.',
+        how: 'Steso a terra con le ginocchia piegate, manubri all’altezza del petto, gomiti a 45° dal busto. Scendi finché i tricipiti toccano il pavimento, resta fermo 1 secondo, poi spingi forte verso l’alto.',
         muscles: 'Pettorali, tricipiti, spalle anteriori',
         levels: ['Pausa di 1 s a terra', 'Pausa di 2 s a terra e discesa in 3 s', '“1 e ½”: sali a metà, riscendi, poi su fino in fondo'],
-        pair: 1,
+      },
+      {
+        name: 'Rematore a un braccio con appoggio',
+        sets: '3 × 10–12 per lato',
+        load: '1 manubrio',
+        how: 'Mano e ginocchio sul divano, schiena piatta. Tira il gomito verso l’anca, stringi la scapola in alto per 1 secondo, poi scendi in 3 secondi. Il busto non ruota.',
+        muscles: 'Gran dorsale, romboidi, deltoide posteriore, bicipiti',
+        levels: ['1 s in alto, 3 s in discesa', '2 s in alto', 'Discesa in 4 s e 3 s in alto nell’ultima ripetizione di ogni serie'],
       },
       {
         name: 'Stacco rumeno a una gamba',
@@ -45,16 +44,6 @@ export const GYM_PLAN = [
         how: 'In piedi su una gamba, ginocchio appena flesso e fermo. Spingi il bacino indietro e lascia salire la gamba libera dietro di te, busto e gamba in linea, manubri che scendono lungo la gamba d’appoggio. Scendi in 3 secondi finché senti tirare il femorale, poi risali stringendo il gluteo. Bacino orizzontale: non ruotarlo verso l’esterno.',
         muscles: 'Femorali, glutei, stabilità di caviglia e anca',
         levels: ['Stacco rumeno a due gambe con discesa in 3 s', '“Kickstand”: piede dietro appoggiato in punta per l’equilibrio', 'A una gamba completo'],
-        pair: 2,
-      },
-      {
-        name: 'Rematore a un braccio con appoggio',
-        sets: '3 × 10–15 per lato',
-        load: '1 manubrio',
-        how: 'Mano e ginocchio sul divano, schiena piatta. Tira il gomito verso l’anca, stringi la scapola in alto per 1 secondo, poi scendi in 3 secondi. Il busto non ruota.',
-        muscles: 'Gran dorsale, romboidi, deltoide posteriore, bicipiti',
-        levels: ['1 s in alto, 3 s in discesa', '2 s in alto', 'Discesa in 4 s e 3 s in alto nell’ultima ripetizione di ogni serie'],
-        pair: 2,
       },
       {
         name: 'Shoulder press in piedi',
@@ -63,52 +52,39 @@ export const GYM_PLAN = [
         how: 'Piedi larghi quanto le spalle, glutei e addome contratti per non inarcare la schiena. Spingi sopra la testa fino quasi a tendere i gomiti, poi scendi controllato.',
         muscles: 'Spalle, tricipiti, core',
         levels: ['Come descritto', 'Discesa in 3 s', 'A un braccio alla volta: il core lavora per non piegarti di lato'],
-        pair: 3,
       },
       {
         name: 'Polpacci a una gamba sul gradino',
         sets: '3 × 12–15 per lato',
         load: '1 manubrio nella mano dello stesso lato',
         how: 'Avampiede sul bordo di un gradino, tallone nel vuoto, l’altra mano al muro per l’equilibrio. Sali in punta più in alto che puoi e resta 2 secondi, poi scendi in 3 secondi fino a sentire allungare il polpaccio sotto il livello del gradino.',
-        muscles: 'Polpacci (gastrocnemio e soleo), tendine d’Achille',
-        levels: ['A due gambe', 'A una gamba', 'A una gamba + 1 serie a ginocchio leggermente piegato (lavora il soleo)'],
-        pair: 3,
+        muscles: 'Polpacci, tendine d’Achille',
+        levels: ['A due gambe', 'A una gamba', 'A una gamba + 1 serie a ginocchio leggermente piegato'],
       },
       {
-        name: 'Dead bug',
-        sets: '3 × 8 per lato',
-        load: 'corpo libero, poi 1 manubrio',
-        how: 'Steso sulla schiena, braccia verso il soffitto, anche e ginocchia a 90°. Schiena bassa incollata a terra. Allunga lentamente braccio e gamba opposti verso il pavimento senza toccarlo, torna e cambia lato. Se la schiena si stacca, riduci l’ampiezza.',
-        muscles: 'Addominali profondi, retto dell’addome, flessori dell’anca',
-        levels: ['A corpo libero', 'Espira tutta l’aria mentre allunghi, 3 s per lato', 'Tenendo un manubrio con le due mani a braccia tese'],
-        pair: 4,
+        name: 'Alzate laterali',
+        sets: '3 × 12–15',
+        load: '1 manubrio per mano',
+        how: 'In piedi, manubri lungo i fianchi, gomiti appena flessi. Solleva le braccia di lato fino all’altezza delle spalle, come se versassi da due brocche, poi scendi in 3 secondi senza dondolare.',
+        muscles: 'Spalle, trapezio',
+        levels: ['Come descritto', 'Pausa di 1 s in alto', 'Discesa in 4 s'],
       },
       {
-        name: 'Curl alternato (facoltativo)',
+        name: 'Curl alternato',
         sets: '2 × 10–12',
         load: '1 manubrio per mano',
         how: 'Gomiti fermi ai fianchi, ruota il polso verso l’esterno mentre sali, scendi in 3 secondi senza dondolare.',
         muscles: 'Bicipiti, brachiale',
         levels: ['Come descritto', 'Discesa in 4 s', 'Pausa di 2 s a metà salita'],
-        pair: 4,
-        optional: true,
       },
+      ABS,
     ],
   },
   {
     key: 'B',
     title: 'Scheda B',
-    focus: 'Gambe (anca), tirata, stabilità laterale',
+    focus: 'Tirata, glutei, stabilità laterale',
     exercises: [
-      {
-        name: 'Goblet squat',
-        sets: '3 × 10–15',
-        load: '1 manubrio a due mani',
-        how: 'Manubrio verticale al centro del petto, gomiti in basso, piedi larghi quanto le spalle con le punte un po’ aperte. Scendi in 3 secondi fino a cosce parallele o più giù, resta 2 secondi in basso, poi risali spingendo con tutto il piede.',
-        muscles: 'Quadricipiti, glutei, core',
-        levels: ['3 s giù e 2 s di pausa', '“1 e ½”: dal basso risali a metà, riscendi, poi su', 'Discesa in 4 s e 3 s di pausa'],
-        pair: 1,
-      },
       {
         name: 'Floor press a un braccio',
         sets: '3 × 8–12 per lato',
@@ -116,7 +92,14 @@ export const GYM_PLAN = [
         how: 'Steso con le ginocchia piegate, un manubrio all’altezza del petto, l’altro braccio a terra di lato. Gomito a 45°, pausa di 1 secondo a terra, poi spingi. Contrai addome e glutei perché il busto non ruoti.',
         muscles: 'Pettorali, tricipiti, spalle anteriori, core',
         levels: ['Pausa di 1 s', 'Pausa di 2 s e discesa in 3 s', 'Con le gambe tese: il core lavora di più per non ruotare'],
-        pair: 1,
+      },
+      {
+        name: 'Rematore a busto flesso',
+        sets: '3 × 10–12',
+        load: '1 manubrio per mano',
+        how: 'Ginocchia flesse, bacino indietro, busto inclinato a circa 45° con la schiena piatta. Tira i due manubri verso l’ombelico stringendo le scapole per 1 secondo, poi scendi in 3 secondi. Il busto resta fermo.',
+        muscles: 'Dorsali, romboidi, trapezio, lombari',
+        levels: ['1 s in alto', '2 s in alto e discesa in 3 s', 'Alternato: un braccio alla volta, l’altro resta tirato su'],
       },
       {
         name: 'Hip thrust a una gamba',
@@ -125,53 +108,40 @@ export const GYM_PLAN = [
         how: 'Spalle appoggiate al bordo del divano, un piede a terra sotto il ginocchio, l’altra gamba sollevata. Manubrio sul bacino tenuto con le mani. Spingi col tallone fino ad avere corpo e coscia in linea, stringi il gluteo 2 secondi, poi scendi piano.',
         muscles: 'Glutei, femorali',
         levels: ['Ponte glutei a due gambe a terra con manubrio', 'Hip thrust a due gambe con le spalle sul divano', 'Hip thrust a una gamba'],
-        pair: 2,
-      },
-      {
-        name: 'Rematore a busto flesso',
-        sets: '3 × 10–15',
-        load: '1 manubrio per mano',
-        how: 'Ginocchia flesse, bacino indietro, busto inclinato a circa 45° con la schiena piatta. Tira i due manubri verso l’ombelico stringendo le scapole per 1 secondo, poi scendi in 3 secondi. Il busto resta fermo.',
-        muscles: 'Dorsali, romboidi, trapezio medio, lombari (in isometria)',
-        levels: ['1 s in alto', '2 s in alto e discesa in 3 s', 'Alternato: un braccio alla volta, l’altro resta tirato su'],
-        pair: 2,
-      },
-      {
-        name: 'Affondo laterale',
-        sets: '3 × 8 per lato',
-        load: '1 manubrio a due mani al petto',
-        how: 'Piedi larghi circa il doppio delle spalle, punte avanti. Spingi il bacino indietro e piega un ginocchio scendendo di lato, l’altra gamba resta tesa. Petto alto, ginocchio sopra il piede. Risali spingendo col piede piegato.',
-        muscles: 'Adduttori, glutei (anche il gluteo medio), quadricipiti',
-        levels: ['A corpo libero, mani al petto', 'Con il manubrio al petto', 'Con il manubrio e 2 s di pausa in basso'],
-        pair: 3,
       },
       {
         name: 'Arnold press',
         sets: '3 × 8–12',
         load: '1 manubrio per mano',
         how: 'In piedi o seduto, manubri davanti al petto con i palmi verso di te. Spingi verso l’alto ruotando i polsi finché i palmi guardano avanti in cima, poi scendi ripercorrendo la rotazione, lento.',
-        muscles: 'Spalle (anteriore e laterale), tricipiti',
+        muscles: 'Spalle, tricipiti',
         levels: ['Come descritto', 'Discesa in 3 s', 'In piedi su una gamba sola (alterna serie)'],
-        pair: 3,
+      },
+      {
+        name: 'Affondo laterale',
+        sets: '3 × 8 per lato',
+        load: '1 manubrio a due mani al petto',
+        how: 'Piedi larghi circa il doppio delle spalle, punte avanti. Spingi il bacino indietro e piega un ginocchio scendendo di lato, l’altra gamba resta tesa. Petto alto, ginocchio sopra il piede. Risali spingendo col piede piegato.',
+        muscles: 'Adduttori, glutei, quadricipiti',
+        levels: ['A corpo libero, mani al petto', 'Con il manubrio al petto', 'Con il manubrio e 2 s di pausa in basso'],
       },
       {
         name: 'Distensioni sopra la testa',
         sets: '2 × 12–15',
         load: '1 manubrio a due mani',
         how: 'Manubrio impugnato a due mani dietro la testa, gomiti vicini alle orecchie e fermi. Estendi le braccia verso l’alto, poi scendi in 3 secondi.',
-        muscles: 'Tricipiti (capo lungo)',
+        muscles: 'Tricipiti',
         levels: ['Come descritto', 'Discesa in 4 s', 'Pausa di 2 s in basso'],
-        pair: 4,
       },
       {
-        name: 'Plank laterale',
-        sets: '3 × 30–45 s per lato',
-        load: 'corpo libero',
-        how: 'Su un avambraccio, gomito sotto la spalla, piedi uno sopra l’altro, corpo in linea dalla testa ai piedi. Spingi il bacino in alto e non lasciarlo cedere. Respira regolare.',
-        muscles: 'Gluteo medio, obliqui, core laterale',
-        levels: ['Plank frontale 30–60 s', 'Plank laterale', 'Plank laterale sollevando e abbassando lentamente la gamba di sopra'],
-        pair: 4,
+        name: 'Curl a martello',
+        sets: '2 × 10–12',
+        load: '1 manubrio per mano',
+        how: 'Palmi rivolti verso il corpo per tutto il movimento, gomiti fermi ai fianchi. Sali senza ruotare il polso, scendi in 3 secondi.',
+        muscles: 'Brachiale, bicipiti, avambracci',
+        levels: ['Come descritto', 'Discesa in 4 s', 'Alternato con pausa di 2 s in alto'],
       },
+      ABS,
     ],
   },
 ];
