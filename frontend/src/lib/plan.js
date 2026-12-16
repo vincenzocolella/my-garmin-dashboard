@@ -164,14 +164,20 @@ export function findBlock(laps, km, { contiguous = true, lastKm = 2 } = {}) {
 
 // --------------------------------------------------------------------- matching
 const isLong = (a) => a.distance >= 11000 || a.duration >= 70 * 60;
-const isQuality = (a) => a.hard || (a.highPct ?? 0) >= 12 || (a.anaerobicTE ?? 0) >= 1.8;
+// Garmin's training-effect labels for intensity work; short repeats (fartlek) hide inside 1 km laps, so
+// the label and the anaerobic training effect recognise them better than the laps
+const QUALITY_LABELS = ['TEMPO', 'LACTATE_THRESHOLD', 'VO2MAX', 'ANAEROBIC_CAPACITY', 'SPEED'];
+const isQuality = (a) => a.hard || (a.highPct ?? 0) >= 12 || (a.anaerobicTE ?? 0) >= 1.5 || QUALITY_LABELS.includes(String(a.teLabel ?? '').toUpperCase());
+/** Same kind of run as the session (required to count a run for another week's session). */
+const sameKind = (session, a) => ({ 'Long Run': isLong(a), Tempo: isQuality(a), Speed: isQuality(a), Race: a.distance >= 19000, Easy: !isQuality(a) }[session.type] ?? false);
 
 /** 0..1 similarity between a planned session and an actual Garmin run. */
 export function matchScore(session, a) {
   const km = a.distance / 1000;
   const ratio = km / session.targetKm;
   if (ratio < 0.55 || ratio > 1.6) return 0;
-  const dist = 1 - Math.min(1, Math.abs(1 - ratio) / 0.45);
+  // shorter than planned costs more than longer: 10 km for an 8 km session still completes it
+  const dist = ratio < 1 ? 1 - Math.min(1, (1 - ratio) / 0.45) : 1 - Math.min(1, (ratio - 1) / 0.8);
   const type = {
     'Long Run': isLong(a) ? 1 : 0.35,
     Tempo: isQuality(a) ? 1 : 0.45,
@@ -219,8 +225,11 @@ const fmtP = (sec) => (isNum(sec) ? `${Math.floor(sec / 60)}:${String(Math.round
 
 /** A missed key session can still be recovered in the first days of the following week (Mon–Wed). */
 export const RECOVERY_DAYS = 3;
-/** A session can also be done early: a run in the last days of the previous week (Fri–Sun) that week did not need. */
-export const EARLY_DAYS = 3;
+/**
+ * A session can also be done early: a run of the previous week that neither that week nor the late recovery
+ * used can count for this week's session, if it is the same kind of run and similar enough.
+ */
+export const EARLY_DAYS = 7;
 
 /**
  * Weeks in order: each uses the paces of the goal valid at that time; checkpoints move the goal one level
@@ -239,14 +248,14 @@ export function matchPlan(activities, today) {
     const w = { ...raw, runs: raw.runs.map((s) => resolveSession(s, goal)) };
     const weekState = w.end < today ? 'past' : w.start <= today ? 'current' : 'future';
     const weekRuns = runs.filter((a) => a.date >= w.start && a.date <= w.end);
-    // runs done early: last days of the previous week, not used there (that week was processed first)
+    // runs done early: runs of the previous week it did not use (that week was processed first)
     const earlyRuns = runs.filter((a) => a.date >= addDays(w.start, -EARLY_DAYS) && a.date < w.start && !used.has(a.id));
     const pairs = [];
     w.runs.forEach((s, si) => [...weekRuns, ...earlyRuns].forEach((a) => {
       const early = a.date < w.start;
       const score = matchScore(s, a);
       // key session wins ties; a run inside the week wins over one done early
-      if (score >= (early ? 0.75 : 0.5)) pairs.push({ si, a, early, score: score + (s.optional ? 0 : 0.01) - (early ? 0.02 : 0) });
+      if (early ? score >= 0.6 && sameKind(s, a) : score >= 0.5) pairs.push({ si, a, early, score: score + (s.optional ? 0 : 0.01) - (early ? 0.02 : 0) });
     }));
     pairs.sort((x, y) => y.score - x.score);
     const assigned = {};

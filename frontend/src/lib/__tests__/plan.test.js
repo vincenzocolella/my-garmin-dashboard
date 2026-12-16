@@ -143,3 +143,25 @@ describe('sessions done early', () => {
     expect(weeks.find((w) => w.week === 6).extra).toHaveLength(1);
   });
 });
+
+describe('next week’s session done early, any day of the week', () => {
+  const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-07', 15]]
+    .map(([d, km], i) => ({ id: 800 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
+  const easy = [1000, 420, 148];
+  const ctrlLaps = [easy, easy, easy, ...Array.from({ length: 6 }, () => [1000, 335, 170]), easy, easy, easy];
+  const control = { id: 1, kind: 'run', date: '2026-12-12', start: '2026-12-12 09:00:00', distance: 12000, duration: ctrlLaps.reduce((t, l) => t + l[1], 0), hard: true, laps: ctrlLaps };
+  const run16 = (extra) => ({ id: 2, kind: 'run', date: '2026-12-16', start: '2026-12-16 18:00:00', distance: 10000, duration: 10 * 390, hard: false, ...extra });
+  const s8 = (weeks) => weeks.find((w) => w.week === 8).sessions.find((s) => s.id === 'w8r1');
+
+  it('a 10 km fartlek on Wednesday of week 7 counts as week 8’s “Fartlek 1 min/1 min”, done', () => {
+    const { weeks } = matchPlan([...keys, control, run16({ anaerobicTE: 2.1, teLabel: 'VO2MAX' })], '2026-12-16');
+    expect(s8(weeks).state).toBe('done');
+    expect(s8(weeks).match.early).toBe(true);
+    expect(weeks.find((w) => w.week === 7).extra).toHaveLength(0);
+  });
+  it('an easy 10 km the same day does not count as the fartlek', () => {
+    const { weeks } = matchPlan([...keys, control, run16({ anaerobicTE: 0.3, teLabel: 'BASE' })], '2026-12-16');
+    expect(s8(weeks).match).toBeNull();
+    expect(weeks.find((w) => w.week === 7).extra).toHaveLength(1);
+  });
+});

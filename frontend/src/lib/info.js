@@ -82,7 +82,7 @@ export const INFO = {
   },
   planOverview: {
     what: 'Il tuo piano mezza maratona: 22 settimane, 1 uscita chiave a settimana più una facoltativa a settimane alterne. Obiettivi A 1:50, B 1:54, C 1:59: si parte dalla C e si sale ai controlli.',
-    how: 'Ogni corsa Garmin dal 2 novembre è abbinata automaticamente alla sessione più simile della sua settimana: distanza (60%) e tipo (40%: lungo, qualità, facile). Punteggio ≥ 0,75 con ≥ 85% della distanza = fatta, altrimenti parziale.',
+    how: 'Ogni corsa Garmin dal 2 novembre è abbinata automaticamente alla sessione più simile: distanza (60%, correre di più pesa meno che correre di meno) e tipo (40%: lungo, qualità, facile; per la qualità conta anche la classificazione Garmin dell’allenamento). Prima la settimana della corsa; nei primi 3 giorni può recuperare la chiave saltata della settimana prima; se non serve a nessuna delle due, può contare in anticipo per una sessione della settimana dopo, purché sia dello stesso tipo. Punteggio ≥ 0,75 con ≥ 85% della distanza = fatta, altrimenti parziale.',
     read: 'Aderenza = chiavi fatte (parziali al 50%) / chiavi in calendario. L’obiettivo sale o scende di un livello a ogni controllo (il test 10 km lo fissa direttamente) e scende di uno se salti 2 chiavi di fila. I ritmi delle sessioni seguono sempre l’obiettivo attuale.',
   },
   planWeek: {

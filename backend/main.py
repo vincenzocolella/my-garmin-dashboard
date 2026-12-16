@@ -367,6 +367,7 @@ def _activity(a: dict) -> dict:
         "calories": a.get("calories"),
         "aerobicTE": a.get("aerobicTrainingEffect"),
         "anaerobicTE": a.get("anaerobicTrainingEffect"),
+        "teLabel": a.get("trainingEffectLabel"),  # Garmin's own classification (BASE, TEMPO, VO2MAX, SPEED, ...)
         "garminLoad": a.get("activityTrainingLoad"),
         "elevation": a.get("elevationGain"),
         "vo2max": a.get("vO2MaxValue"),
