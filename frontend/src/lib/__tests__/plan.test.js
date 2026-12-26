@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchPlan, matchScore, pacesFor, resolveText } from '../plan';
+import { matchPlan, matchScore, pacesFor, parseReps, resolveText, structureFit } from '../plan';
 
 // week 3 = 16-22 Nov 2026 (key: Long Run 13 km), week 4 = 23-29 Nov (key: Long Run 14 km)
 const TODAY = '2026-11-23';
@@ -163,5 +163,57 @@ describe('next week’s session done early, any day of the week', () => {
     const { weeks } = matchPlan([...keys, control, run16({ anaerobicTE: 0.3, teLabel: 'BASE' })], '2026-12-16');
     expect(s8(weeks).match).toBeNull();
     expect(weeks.find((w) => w.week === 7).extra).toHaveLength(1);
+  });
+});
+
+describe('structured Garmin workouts are recognised from their laps', () => {
+  // 26 Dec 2026 (Saturday of week 8): 2 km easy → 3 × 8 min at T with 2 min recoveries, recorded as a Garmin workout
+  // (8 min steps split by the 1 km auto-lap, 2 min recovery laps of exactly 120.0 s) = week 9's "Tempo spezzato"
+  const keys = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-07', 15], ['2026-12-19', 12], ['2026-12-23', 17]]
+    .map(([d, km], i) => ({ id: 900 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
+  const laps = [[1000, 410, 141], [1000, 413.1, 153], [1000, 320.8, 171], [475, 159.2, 178], [264, 120, 167], [1000, 325.8, 175], [486, 154.2, 179],
+    [258, 120, 166], [1000, 336.4, 175], [474, 143.7, 182], [1000, 334.9, 175], [1000, 330.3, 177], [900, 304.5, 178], [166, 54.3, 182]];
+  const workout = { id: 1, kind: 'run', date: '2026-12-26', start: '2026-12-26 10:00:00', distance: 10020, duration: 3527, anaerobicTE: 0, teLabel: 'VO2MAX', laps };
+  const session = (weeks, id) => weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
+  const w9r1 = { desc: '9 km: 2 km facili → 3 × 8 min a 5:28/km (recupero 2 min di trotto) → facile.' };
+  const w8r1 = { desc: '8 km: 3 km facili → 8 × 1 min a 5:00/km con 1 min facile in mezzo → facile fino a 8 km.' };
+
+  it('reads repeats and recoveries from the session text', () => {
+    expect(parseReps(w9r1)).toEqual({ n: 3, recSec: 120 });
+    expect(parseReps(w8r1)).toEqual({ n: 8, recSec: 60 });
+    expect(parseReps({ desc: '17 km: 12 km facili → 5 km a 5:40/km.' })).toBeNull();
+  });
+  it('2 min recovery laps fit 3 × 8 min, not the 1 min/1 min fartlek; auto-laps alone say nothing', () => {
+    expect(structureFit(w9r1, laps)).toBe(1);
+    expect(structureFit(w8r1, laps)).toBe(-1);
+    expect(structureFit(w9r1, Array.from({ length: 10 }, () => [1000, 330, 170]))).toBe(0);
+  });
+  it('on Saturday of week 8 it counts early for week 9, not as week 8’s fartlek', () => {
+    const { weeks } = matchPlan([...keys, workout], '2026-12-26');
+    expect(session(weeks, 'w8r1').match).toBeNull();
+    expect(session(weeks, 'w9r1').state).toBe('done');
+    expect(session(weeks, 'w9r1').match.early).toBe(true);
+    expect(weeks.find((w) => w.week === 8).extra).toHaveLength(0);
+  });
+  it('still counted once week 9 starts', () => {
+    expect(session(matchPlan([...keys, workout], '2026-12-29').weeks, 'w9r1').state).toBe('done');
+  });
+  it('the 16 Dec fartlek (auto-laps only) counts for week 8, the 26 Dec workout for week 9', () => {
+    // real laps of 16 Dec: 3 km easy, about 3 km hard, easy to 10 km, no structured workout
+    const fartlek = { id: 2, kind: 'run', date: '2026-12-16', start: '2026-12-16 18:00:00', distance: 10000, duration: 3900, anaerobicTE: 2.1, teLabel: 'LACTATE_THRESHOLD',
+      laps: [[1000, 418, 131], [1000, 402, 151], [1000, 428, 152], [1000, 314, 169], [1000, 326, 178], [1000, 335, 174], [1000, 421, 159], [1000, 424, 150], [1000, 410, 152], [1000, 423, 154]] };
+    const control = { id: 3, kind: 'run', date: '2026-12-12', start: '2026-12-12 09:00:00', distance: 12000, duration: 4560, hard: true,
+      laps: [[1000, 383, 131], [1000, 415, 132], [1000, 433, 157], ...Array.from({ length: 7 }, () => [1000, 338, 176]), [1000, 467, 153], [1000, 463, 145]] };
+    const { weeks } = matchPlan([...keys.filter((k) => k.date !== '2026-12-19'), control, fartlek, workout], '2026-12-26');
+    expect(session(weeks, 'w7r1').match.run.id).toBe(3);
+    expect(session(weeks, 'w8r1').match.run.id).toBe(2);
+    expect(session(weeks, 'w9r1').match.run.id).toBe(1);
+    expect(weeks.filter((w) => w.week >= 7 && w.week <= 8).every((w) => w.extra.length === 0)).toBe(true);
+  });
+  it('the same run with auto-laps only still counts as this week’s fartlek', () => {
+    const auto = { ...workout, laps: Array.from({ length: 10 }, () => [1000, 352, 170]) };
+    const { weeks } = matchPlan([...keys, auto], '2026-12-26');
+    expect(session(weeks, 'w8r1').match?.run.id).toBe(1);
+    expect(session(weeks, 'w9r1').match).toBeNull();
   });
 });

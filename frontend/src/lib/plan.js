@@ -162,6 +162,33 @@ export function findBlock(laps, km, { contiguous = true, lastKm = 2 } = {}) {
   return { ...best, km: round(best.dist / 1000, 2), hrAvg: round(hrOf(best.idx)), hrLast: round(hrOf(tail)), lastKm, gradePace: (best.time / flat) * 1000 };
 }
 
+// --------------------------------------------------------------------- workout structure
+/** Repeats written in the session text: "3 × 8 min a … (recupero 2 min …)", "8 × 1 min … con 1 min facile". */
+export function parseReps(session) {
+  const d = String(session.desc ?? '');
+  const m = d.match(/(\d+)\s*×\s*(\d+(?:,\d+)?)\s*(min|km|m)\b/);
+  if (!m) return null;
+  const rec = d.match(/(?:recupero|con)\s+(\d+(?:,\d+)?)\s*(min|s)\b/);
+  const recSec = rec ? parseFloat(rec[1].replace(',', '.')) * (rec[2] === 'min' ? 60 : 1) : null;
+  return { n: Number(m[1]), recSec };
+}
+const AUTO_LAP = (l) => Math.abs(l[0] - 1000) <= 10;
+// a step of a structured Garmin workout ends on the second: a lap that is not an auto-lap and lasts a round 15 s
+const isTimedStep = (l) => !AUTO_LAP(l) && l[1] >= 30 && Math.abs(l[1] - 15 * Math.round(l[1] / 15)) <= 0.6;
+/**
+ * Does a run recorded with a structured workout follow the session's repeats? Its recovery laps last exactly the
+ * written recovery. 1 = yes, −1 = the run has timed steps but not these, 0 = can't tell (auto-laps only, no repeats).
+ */
+export function structureFit(session, laps) {
+  const reps = parseReps(session);
+  if (!reps?.recSec || !laps?.length) return 0;
+  const timed = laps.filter(isTimedStep);
+  if (timed.length < 2) return 0;
+  const recoveries = timed.filter((l) => Math.abs(l[1] - reps.recSec) <= 2).length;
+  if (recoveries >= Math.max(1, Math.ceil((reps.n - 1) / 2))) return 1;
+  return recoveries === 0 ? -1 : 0;
+}
+
 // --------------------------------------------------------------------- matching
 const isLong = (a) => a.distance >= 11000 || a.duration >= 70 * 60;
 // Garmin's training-effect labels for intensity work; short repeats (fartlek) hide inside 1 km laps, so
@@ -185,7 +212,9 @@ export function matchScore(session, a) {
     Race: km >= 19 ? 1 : 0,
     Easy: isQuality(a) ? 0.6 : 1,
   }[session.type] ?? 0.5;
-  return round(0.6 * dist + 0.4 * type, 2);
+  // a structured workout whose recoveries match the session's says more than distance and intensity
+  const fit = structureFit(session, a.laps);
+  return round(Math.min(1, Math.max(0, 0.6 * dist + 0.4 * type + 0.15 * fit)), 2);
 }
 
 function compliance(session, a, block) {
@@ -244,8 +273,11 @@ export function matchPlan(activities, today) {
   const weeks = [];
   const gates = [];
   const history = [];
-  for (const raw of RAW_WEEKS) {
+  for (const [wi, raw] of RAW_WEEKS.entries()) {
     const w = { ...raw, runs: raw.runs.map((s) => resolveSession(s, goal)) };
+    // a structured workout that follows one of next week's sessions (and none of this week's) is left to next week
+    const nextRuns = (RAW_WEEKS[wi + 1]?.runs ?? []).map((s) => resolveSession(s, goal));
+    const forNextWeek = (s, a) => structureFit(s, a.laps) !== 1 && nextRuns.some((ns) => sameKind(ns, a) && structureFit(ns, a.laps) === 1);
     const weekState = w.end < today ? 'past' : w.start <= today ? 'current' : 'future';
     const weekRuns = runs.filter((a) => a.date >= w.start && a.date <= w.end);
     // runs done early: runs of the previous week it did not use (that week was processed first)
@@ -253,6 +285,7 @@ export function matchPlan(activities, today) {
     const pairs = [];
     w.runs.forEach((s, si) => [...weekRuns, ...earlyRuns].forEach((a) => {
       const early = a.date < w.start;
+      if (!early && forNextWeek(s, a)) return;
       const score = matchScore(s, a);
       // key session wins ties; a run inside the week wins over one done early
       if (early ? score >= 0.6 && sameKind(s, a) : score >= 0.5) pairs.push({ si, a, early, score: score + (s.optional ? 0 : 0.01) - (early ? 0.02 : 0) });
