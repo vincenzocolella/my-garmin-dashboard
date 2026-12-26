@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { BookOpen, CalendarCheck, ChevronDown, Gauge, ListChecks, Medal, Target } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { BookOpen, CalendarCheck, ChevronDown, Gauge, ListChecks, Loader2, Medal, Target, Watch } from 'lucide-react';
 import { Card, Kpi, TONE } from '../components/ui';
 import { BASELINES, raceTips, RACE_DATE, resolveText, RULES } from '../lib/plan';
 import { PACE_TABLE, PASSAGES, RACE_GOALS, TYPE_COLORS, TYPE_LABELS, ZONE_COLORS } from '../lib/planData';
+import { apiFetch } from '../lib/api';
+import { describeSteps, workoutFor } from '../lib/workout';
 import { fmt, fmtDay, fmtDuration, fmtPace, fmtWeekday } from '../lib/util';
 
 const STATE = {
@@ -22,7 +24,75 @@ function StateBadge({ state, recoverable }) {
   return <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${s.cls}`}>{s.icon} {s.label}</span>;
 }
 
-function Session({ s, compact }) {
+// --------------------------------------------------------------------- structured workouts → Garmin Connect → watch
+const GarminCtx = createContext(null);
+
+function useGarminWorkouts(settings, backendStatus, today) {
+  const enabled = settings?.dataSource === 'garmin' && Boolean(backendStatus?.garmin);
+  const conn = useMemo(() => ({ apiBase: settings?.apiBase ?? '', appToken: settings?.appToken }), [settings?.apiBase, settings?.appToken]);
+  const [sent, setSent] = useState({});
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let alive = true;
+    apiFetch(conn, '/garmin/workouts').then((r) => alive && setSent(r.sent ?? {})).catch(() => {});
+    return () => { alive = false; };
+  }, [enabled, conn]);
+  const send = useCallback(async (key, date, wo) => {
+    const r = await apiFetch(conn, '/garmin/workout', { method: 'POST', body: { key, date, name: wo.name, description: wo.description, estimatedSec: wo.estimatedSec, steps: wo.steps } });
+    setSent((s) => ({ ...s, [key]: r }));
+    return r;
+  }, [conn]);
+  return useMemo(() => ({ enabled, sent, send, today }), [enabled, sent, send, today]);
+}
+
+function SendToGarmin({ s, week }) {
+  const g = useContext(GarminCtx);
+  const wo = useMemo(() => workoutFor(s, week?.week), [s, week?.week]);
+  const today = g?.today;
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(() => (week && week.start > today ? week.start : today));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  if (!g?.enabled || !wo || s.state === 'done') return null;
+  const prev = g.sent[s.id];
+  const submit = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await g.send(s.id, date, wo);
+      setMsg({ tone: 'good', text: `✓ In calendario Garmin per ${fmtWeekday(r.date)} ${fmtDay(r.date)}. Sincronizza l’orologio con l’app Garmin Connect: lo trovi come allenamento del giorno.` });
+    } catch (e) {
+      setMsg({ tone: 'bad', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex items-center gap-1.5 rounded-md border border-cyan/40 px-2 py-1 text-[11px] text-cyan hover:bg-cyan/10">
+        <Watch size={12} /> {prev ? `Inviato a Garmin per ${fmtWeekday(prev.date)} ${fmtDay(prev.date)} · reinvia` : 'Invia a Garmin'}
+      </button>
+      {open && (
+        <div className="mt-2 rounded-md border border-edge bg-void/60 p-2.5 text-[11px] text-gray-300">
+          <div className="text-gray-400">Passi sull’orologio (~{fmt(wo.km, 1)} km · {Math.round(wo.estimatedSec / 60)}′):</div>
+          <div className="num mt-1 text-gray-200">{describeSteps(wo.steps)}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-gray-400">Giorno
+              <input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} className="rounded border border-edge bg-void px-1.5 py-0.5 text-gray-200" />
+            </label>
+            <button type="button" disabled={busy || !date} onClick={submit} className="flex items-center gap-1.5 rounded-md bg-cyan/15 px-2.5 py-1 font-semibold text-cyan hover:bg-cyan/25 disabled:opacity-50">
+              {busy ? <Loader2 size={12} className="animate-spin" /> : <Watch size={12} />} {prev ? 'Reinvia' : 'Invia'}
+            </button>
+          </div>
+          <div className="mt-1.5 text-gray-500">Ritmi dell’obiettivo attuale. Reinviando, l’allenamento precedente di questa sessione viene sostituito.</div>
+          {msg && <div className={`mt-1.5 ${msg.tone === 'good' ? 'text-emerald' : 'text-crimson'}`}>{msg.text}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Session({ s, compact, week }) {
   const tc = TYPE_COLORS[s.type] ?? TYPE_COLORS.Easy;
   const run = s.match?.run;
   return (
@@ -50,6 +120,7 @@ function Session({ s, compact }) {
         </div>
       )}
       {!compact && s.why && <p className="mt-2 text-[11px] italic text-gray-500">Perché: {s.why}</p>}
+      <SendToGarmin s={s} week={week} />
       {run && (
         <div className="mt-3 rounded-md border border-cyan/25 bg-cyan/5 p-2.5">
           <div className="num text-[11px] text-cyan">
@@ -95,6 +166,8 @@ function ThisWeek({ a }) {
   const w = p.current;
   const adv = p.optionalAdvice;
   const advTone = { do: 'good', skip: 'bad', later: 'info', optional: 'warn' }[adv?.verdict];
+  const next = p.weeks.find((x) => x.week === w.week + 1);
+  const nextOpen = next?.sessions.filter((s) => s.state !== 'done') ?? [];
   return (
     <Card title={`Settimana ${w.week} · ${fmtDay(w.start)}–${fmtDay(w.end)}${w.tag ? ` · ${w.tag}` : ''}`} subtitle={w.phaseTitle} icon={CalendarCheck} insightKey="planWeek" className="lg:col-span-2">
       {p.recovery && (
@@ -108,12 +181,18 @@ function ThisWeek({ a }) {
         </div>
       )}
       <div className="space-y-3">
-        {w.sessions.map((s) => <Session key={s.id} s={s} />)}
+        {w.sessions.map((s) => <Session key={s.id} s={s} week={w} />)}
       </div>
       {p.early.length > 0 && (
         <div className="mt-3 rounded-lg border border-cyan/40 bg-cyan/5 p-2">
           <div className="mb-2 px-1 text-[11px] text-cyan">Già fatta in anticipo per la settimana {p.early[0].week}: conta per quella settimana{p.early.some((s) => p.gates.some((g) => g.runId === s.id && g.newGoal)) ? ' e il controllo è già valutato' : ''}.</div>
           {p.early.map((s) => <Session key={s.id} s={s} compact />)}
+        </div>
+      )}
+      {nextOpen.length > 0 && (
+        <div className="mt-3 rounded-lg border border-edge bg-void/40 p-2">
+          <div className="mb-2 px-1 text-[11px] text-gray-400">Prossima settimana · {next.week} · {fmtDay(next.start)}–{fmtDay(next.end)}{next.tag ? ` · ${next.tag}` : ''}: puoi già mandarle all’orologio.</div>
+          <div className="space-y-2">{nextOpen.map((s) => <Session key={s.id} s={s} week={next} compact />)}</div>
         </div>
       )}
       {adv && (
@@ -253,7 +332,7 @@ function FullPlan({ a }) {
                       <span className="flex gap-1">{w.sessions.map((s) => <span key={s.id} title={STATE[s.state].label} className={`text-xs ${STATE[s.state].cls.split(' ')[0]}`}>{STATE[s.state].icon}</span>)}</span>
                       <ChevronDown size={14} className={`shrink-0 text-gray-500 transition ${open[w.week] ? 'rotate-180' : ''}`} />
                     </button>
-                    {open[w.week] && <div className="space-y-2 px-3 pb-3">{w.sessions.map((s) => <Session key={s.id} s={s} />)}</div>}
+                    {open[w.week] && <div className="space-y-2 px-3 pb-3">{w.sessions.map((s) => <Session key={s.id} s={s} week={w} />)}</div>}
                   </div>
                 ))}
               </div>
@@ -266,9 +345,10 @@ function FullPlan({ a }) {
 }
 
 /** "Preparazione mezza maratona": appended at the bottom of the running tab. */
-export function PlanSection({ a }) {
+export function PlanSection({ a, settings, backendStatus }) {
+  const garmin = useGarminWorkouts(settings, backendStatus, a.today);
   return (
-    <>
+    <GarminCtx.Provider value={garmin}>
       <div className="flex items-center gap-3 pt-4 lg:col-span-3">
         <Target size={16} className="text-cyan" />
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-200">Preparazione mezza maratona</h2>
@@ -283,6 +363,6 @@ export function PlanSection({ a }) {
         <Race a={a} />
         <PacesRules a={a} />
       </div>
-    </>
+    </GarminCtx.Provider>
   );
 }

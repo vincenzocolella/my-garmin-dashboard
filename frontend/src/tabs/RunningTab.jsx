@@ -444,7 +444,7 @@ function RunsOverview({ a }) {
   );
 }
 
-export function RunningTab({ a }) {
+export function RunningTab({ a, settings, backendStatus }) {
   const [selected, setSelected] = useState(null);
   const run = selected && a.runs.find((r) => r.id === selected.id);
   const coach = useMemo(() => (an, persona) => coachText(an, persona, run), [run]);
@@ -457,7 +457,7 @@ export function RunningTab({ a }) {
       <RunsTable a={a} selected={run} onSelect={setSelected} />
       {run && <RunDetail a={a} run={run} onClose={() => setSelected(null)} />}
       <RunsOverview a={a} />
-      <PlanSection a={a} />
+      <PlanSection a={a} settings={settings} backendStatus={backendStatus} />
     </div>
   );
 }

@@ -9,6 +9,8 @@ Routes (all /api routes require `Authorization: Bearer $APP_TOKEN` when APP_TOKE
   GET  /api/food?start=&end=        food diary days + favorites + weights (Upstash Redis)
   POST /api/food/day                {date, entry} save one day of the food diary
   POST /api/food/meta               {favorites?, weights?} save favorites / weigh-ins
+  GET  /api/garmin/workouts          plan sessions already sent to Garmin Connect
+  POST /api/garmin/workout           {key, date, name, steps} create a structured workout, schedule it, sync the watch
 """
 
 import json
@@ -21,6 +23,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
@@ -631,3 +634,133 @@ def food_meta(body: FoodMeta):
     if body.weights is not None:
         kv("SET", "food:weights", _dump(body.weights))
     return {"ok": True}
+
+
+# --------------------------------------------------------------------------- structured workouts -> Garmin Connect
+# The dashboard builds the steps from the plan text (frontend/src/lib/workout.js); here they become a Garmin workout,
+# scheduled on the chosen day. The watch downloads it at its next sync and offers it as the workout of the day.
+SENT_KEY = "workouts:sent"  # Redis hash: plan session id -> {workoutId, date}, so a session sent again replaces the old one
+
+_STEP_TYPES = {"warmup": (1, "warmup"), "cooldown": (2, "cooldown"), "interval": (3, "interval"), "easy": (3, "interval"),
+               "recovery": (4, "recovery")}
+_END = {"lap": (1, "lap.button"), "time": (2, "time"), "distance": (3, "distance")}
+_NO_TARGET = {"workoutTargetTypeId": 1, "workoutTargetTypeKey": "no.target", "displayOrder": 1}
+
+
+class WorkoutStep(BaseModel):
+    type: Literal["warmup", "easy", "interval", "recovery", "cooldown", "repeat"]
+    end: Literal["time", "distance", "lap"] | None = None
+    value: float | None = Field(default=None, ge=0, le=60_000)  # s or m
+    pace: list[float] | None = Field(default=None, min_length=2, max_length=2)  # [fast, slow] s/km
+    hr: list[int] | None = Field(default=None, min_length=2, max_length=2)  # [low, high] bpm
+    n: int | None = Field(default=None, ge=1, le=50)
+    steps: list["WorkoutStep"] | None = Field(default=None, max_length=10)
+
+
+WorkoutStep.model_rebuild()  # resolve the nested "WorkoutStep" reference
+
+
+class WorkoutPush(BaseModel):
+    key: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")  # plan session id, e.g. w9r1
+    date: date
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=1000)
+    estimatedSec: int = Field(default=0, ge=0, le=6 * 3600)
+    steps: list[WorkoutStep] = Field(min_length=1, max_length=30)
+
+
+def _garmin_steps(steps: list[WorkoutStep], order: list[int]) -> list[dict]:
+    """Garmin workout-service step DTOs; stepOrder runs through nested repeats too."""
+    out = []
+    for s in steps:
+        order[0] += 1
+        if s.type == "repeat":
+            if not s.n or not s.steps:
+                raise HTTPException(422, "Ripetuta senza numero o senza passi")
+            out.append({
+                "type": "RepeatGroupDTO", "stepOrder": order[0],
+                "stepType": {"stepTypeId": 6, "stepTypeKey": "repeat", "displayOrder": 6},
+                "numberOfIterations": s.n, "smartRepeat": False, "skipLastRestStep": True,
+                "endCondition": {"conditionTypeId": 7, "conditionTypeKey": "iterations", "displayOrder": 7, "displayable": False},
+                "endConditionValue": float(s.n),
+                "workoutSteps": _garmin_steps(s.steps, order),
+            })
+            continue
+        end = s.end or "lap"
+        if end != "lap" and not s.value:
+            raise HTTPException(422, f"Passo '{s.type}' senza durata o distanza")
+        type_id, type_key = _STEP_TYPES[s.type]
+        cond_id, cond_key = _END[end]
+        step = {
+            "type": "ExecutableStepDTO", "stepOrder": order[0],
+            "stepType": {"stepTypeId": type_id, "stepTypeKey": type_key, "displayOrder": type_id},
+            "endCondition": {"conditionTypeId": cond_id, "conditionTypeKey": cond_key, "displayOrder": cond_id, "displayable": True},
+            "endConditionValue": float(s.value) if end != "lap" else None,
+            "targetType": _NO_TARGET,
+        }
+        if s.pace and min(s.pace) > 0:
+            fast, slow = sorted(s.pace)
+            # pace zone in m/s: the slower pace is the lower limit
+            step |= {"targetType": {"workoutTargetTypeId": 6, "workoutTargetTypeKey": "pace.zone", "displayOrder": 1},
+                     "targetValueOne": round(1000 / slow, 4), "targetValueTwo": round(1000 / fast, 4)}
+        elif s.hr:
+            low, high = sorted(s.hr)
+            step |= {"targetType": {"workoutTargetTypeId": 4, "workoutTargetTypeKey": "heart.rate.zone", "displayOrder": 1},
+                     "targetValueOne": low, "targetValueTwo": high}
+        if s.type == "easy":
+            step["description"] = "facile"
+        out.append({k: v for k, v in step.items() if v is not None})
+    return out
+
+
+def garmin_workout_payload(body: WorkoutPush) -> dict:
+    sport = {"sportTypeId": 1, "sportTypeKey": "running", "displayOrder": 1}
+    return {
+        "workoutName": body.name, "description": body.description or None, "sportType": sport,
+        "estimatedDurationInSecs": body.estimatedSec,
+        "workoutSegments": [{"segmentOrder": 1, "sportType": sport, "workoutSteps": _garmin_steps(body.steps, [0])}],
+    }
+
+
+def _sent() -> dict:
+    if not (KV_URL and KV_TOKEN):
+        return {}
+    flat = kv("HGETALL", SENT_KEY) or []
+    return {flat[i]: _loads(flat[i + 1], {}) for i in range(0, len(flat) - 1, 2)}
+
+
+def _garmin_write(what: str, fn):
+    try:
+        return garmin_call(fn)
+    except HTTPException:
+        raise
+    except Exception as e:  # HTTP errors of the workout service
+        log.warning("Garmin %s failed: %s", what, e)
+        raise HTTPException(502, f"Garmin ha rifiutato {what}: {e}")
+
+
+@app.get("/api/garmin/workouts", dependencies=[Depends(require_token)])
+def workouts_sent():
+    return {"sent": _sent()}
+
+
+@app.post("/api/garmin/workout", dependencies=[Depends(require_token)])
+def workout_push(body: WorkoutPush):
+    payload = garmin_workout_payload(body)
+    old = _sent().get(body.key) if KV_URL and KV_TOKEN else None
+    created = _garmin_write("l'allenamento", lambda g: g.upload_workout(payload))
+    workout_id = (created or {}).get("workoutId")
+    if not workout_id:
+        raise HTTPException(502, "Garmin non ha restituito l'id dell'allenamento")
+    scheduled = _garmin_write("la data in calendario", lambda g: g.schedule_workout(workout_id, body.date.isoformat()))
+    # the watch would get it at its next sync anyway: this only asks Garmin to push it sooner
+    soft_call(lambda g: g.send_scheduled_workouts_to_devices() if hasattr(g, "send_scheduled_workouts_to_devices") else None)
+    # the same session sent again (new date, new goal paces) replaces the previous workout and its calendar entry
+    if old and old.get("workoutId") and old["workoutId"] != workout_id:
+        soft_call(lambda g: g.delete_workout(old["workoutId"]))
+    entry = {"workoutId": workout_id, "date": body.date.isoformat(), "name": body.name,
+             "scheduleId": (scheduled or {}).get("workoutScheduleId") if isinstance(scheduled, dict) else None,
+             "sentAt": datetime.now(TZ).isoformat(timespec="seconds")}
+    if KV_URL and KV_TOKEN:
+        kv("HSET", SENT_KEY, body.key, _dump(entry))
+    return {"ok": True, **entry}

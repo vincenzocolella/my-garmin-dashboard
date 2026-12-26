@@ -314,7 +314,7 @@ export default function App() {
               <JudgePanel trigger={judgeTrigger} ready={['live', 'demo', 'import'].includes(status.state) || (status.state === 'error' && Boolean(dataset))} />
               {(tab === 'health' || tab === 'wellness') && <HealthTab a={analytics} history={history} />}
               <Suspense fallback={<TabLoading />}>
-                {tab === 'running' && <RunningTab a={analytics} />}
+                {tab === 'running' && <RunningTab a={analytics} settings={settings} backendStatus={backendStatus} />}
                 {tab === 'strength' && <StrengthTab a={analytics} overrides={overrides} setOverrides={setOverrides} />}
                 {tab === 'food' && <FoodTab a={analytics} settings={settings} backendStatus={backendStatus} garminProfile={dataset?.profile} />}
               </Suspense>
