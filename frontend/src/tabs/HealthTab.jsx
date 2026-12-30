@@ -6,7 +6,7 @@ import { sleepCoachText } from '../lib/insights';
 import { aiTime, cachedAI, dataFingerprint, storeAI } from '../lib/ai';
 import { dailySummary } from '../lib/summary';
 import { SymptomRadar } from './SymptomRadar';
-import { fmt, fmtDay, fmtH, fmtHours, fmtWeekday, isNum, signed } from '../lib/util';
+import { addDays, diffDays, fmt, fmtDay, fmtH, fmtHours, fmtWeekday, isNum, signed } from '../lib/util';
 
 const STRESS_COLOR = (v) => (v <= 25 ? '#3B82F6' : v <= 50 ? '#F59E0B99' : v <= 75 ? C.amber : C.crimson);
 const toneFor = (v, good = 65, warn = 45) => (!isNum(v) ? 'neutral' : v >= good ? 'good' : v >= warn ? 'warn' : 'bad');
@@ -140,6 +140,33 @@ function ReadinessCard({ a }) {
 }
 
 // --------------------------------------------------------------------- longevity
+const TREND_PARTS = [['vo2max', 'VO2max'], ['activity', 'attività'], ['steps', 'passi'], ['strength', 'forza'], ['rhr', 'FC riposo'], ['sleepDur', 'sonno'], ['sleepReg', 'regolarità'], ['hrv', 'HRV'], ['stress', 'stress']];
+
+/** Weekly index over all history (30-day window each): where it is heading, independent of the selected range. */
+function LongevityTrend({ trend }) {
+  if (!trend || trend.length < 3) return null;
+  const last = trend.at(-1);
+  const ago = trend.find((p) => p.date >= addDays(last.date, -91)) ?? trend[0];
+  const delta = last.score - ago.score;
+  const weeks = Math.round(diffDays(last.date, ago.date) / 7);
+  return (
+    <div className="mb-3">
+      <div className="mb-1 flex items-baseline justify-between text-[10px] text-gray-500">
+        <span className="uppercase tracking-[0.16em]">Andamento · ogni settimana sui 30 giorni precedenti</span>
+        {weeks >= 2 && <span className={`num ${delta >= 2 ? 'text-emerald' : delta <= -2 ? 'text-amber' : 'text-gray-400'}`}>{signed(delta)} in {weeks} settimane</span>}
+      </div>
+      <TimeChart rows={trend} height={110}
+        series={[{ key: 'score', label: 'Longevity index', type: 'line', color: C.cyan }]}
+        refLines={[{ y: 70, color: C.slate, label: 'basso rischio' }]}
+        tooltipExtra={(r) => (
+          <div className="mt-1 grid grid-cols-3 gap-x-2 text-[10px] text-gray-400">
+            {TREND_PARTS.filter(([k]) => isNum(r[k])).map(([k, label]) => <span key={k}>{label} <b className="num text-gray-200">{r[k]}</b></span>)}
+          </div>
+        )} />
+    </div>
+  );
+}
+
 function LongevityCard({ a }) {
   const L = a.longevity;
   const ageTxt = L.assumed.age ? 'età non impostata (uso 40)' : `${L.age} anni`;
@@ -153,6 +180,7 @@ function LongevityCard({ a }) {
         </div>
         <div className="text-right text-[10px] text-gray-500">copertura dati<br /><span className="num text-sm text-gray-300">{L.coverage}%</span></div>
       </div>
+      <LongevityTrend trend={L.trend} />
       <div className="space-y-2">
         {L.parts.map((p) => (
           <div key={p.key} title={p.why}>

@@ -19,6 +19,20 @@ const GRADE = { A: 'text-emerald border-emerald/50 bg-emerald/10', B: 'text-ambe
 const zoneColor = (z) => ZONE_COLORS[(z.match(/Z\d/g) ?? ['Z2']).at(-1)] ?? '#888';
 const raceDay = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${RACE_DATE}T00:00:00Z`));
 
+/** State of a week from its mandatory sessions; 'vacation' when it has none. */
+function weekState(w) {
+  const keys = w.sessions.filter((s) => !s.optional).map((s) => s.state);
+  if (!keys.length) return 'vacation';
+  if (keys.includes('missed')) return 'missed';
+  if (keys.every((s) => s === 'done')) return 'done';
+  if (keys.includes('todo')) return 'todo';
+  if (keys.some((s) => s === 'done' || s === 'partial')) return 'partial';
+  return 'future';
+}
+function VacationNote({ w }) {
+  return <div className="rounded-lg border border-violet/40 bg-violet/5 p-3 text-xs text-gray-300">🌴 {w.note ?? 'Settimana senza corse in programma.'}</div>;
+}
+
 function StateBadge({ state, recoverable }) {
   const s = recoverable ? { icon: '↺', label: 'Saltata · recuperabile', cls: 'text-amber border-amber/50 bg-amber/10' } : STATE[state] ?? STATE.future;
   return <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${s.cls}`}>{s.icon} {s.label}</span>;
@@ -141,20 +155,20 @@ function Session({ s, compact, week }) {
 function Overview({ a }) {
   const p = a.plan;
   return (
-    <Card title={`Piano mezza maratona · ${raceDay}`} subtitle="22 settimane · 1 uscita chiave a settimana + 1 facoltativa a settimane alterne · si parte dall’obiettivo C e si sale ai controlli" icon={Target} insightKey="planOverview" info="planOverview" className="lg:col-span-3">
+    <Card title={`Piano mezza maratona · ${raceDay}`} subtitle="22 settimane · 2 uscite obbligatorie a settimana + 1 facoltativa · vacanza dal 19 gennaio al 7 febbraio · si parte dall’obiettivo C e si sale ai controlli" icon={Target} insightKey="planOverview" info="planOverview" className="lg:col-span-3">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <Kpi label="Settimana" value={`${p.weekNo}/${p.totalWeeks}`} sub={p.current.phaseTitle} />
         <Kpi label="Obiettivo attuale" value={p.goal} sub={`${RACE_GOALS.find((g) => g.label.startsWith(p.goal))?.time} · ${p.goalPace}/km Garmin`} tone={p.goal === 'A' ? 'good' : p.goal === 'B' ? 'info' : undefined} big />
-        <Kpi label="Aderenza chiavi" value={fmt(p.adherence)} unit="%" tone={(p.adherence ?? 100) >= 85 ? 'good' : (p.adherence ?? 100) >= 60 ? 'warn' : 'bad'} />
-        <Kpi label="Chiavi fatte" value={`${p.keyDone}/${p.keyDue}`} sub={p.keyPartial ? `${p.keyPartial} parziali` : undefined} />
-        <Kpi label="Chiavi saltate" value={p.keyMissed} tone={p.keyMissed ? 'warn' : undefined} sub={p.consecutiveMissed ? `${p.consecutiveMissed} di fila` : undefined} />
+        <Kpi label="Aderenza obbligatorie" value={fmt(p.adherence)} unit="%" tone={(p.adherence ?? 100) >= 85 ? 'good' : (p.adherence ?? 100) >= 60 ? 'warn' : 'bad'} />
+        <Kpi label="Obbligatorie fatte" value={`${p.keyDone}/${p.keyDue}`} sub={p.keyPartial ? `${p.keyPartial} parziali` : undefined} />
+        <Kpi label="Obbligatorie saltate" value={p.keyMissed} tone={p.keyMissed ? 'warn' : undefined} sub={p.consecutiveMissed ? `${p.consecutiveMissed} di fila` : undefined} />
         <Kpi label="Km sessioni" value={fmt(p.matchedKm, 1)} sub={`chiavi previste ${fmt(p.plannedKmToDate, 0)} km`} />
       </div>
       <div className="mt-4 flex gap-0.5" role="img" aria-label="Avanzamento settimane">
         {p.weeks.map((w) => {
-          const key = w.sessions.find((s) => !s.optional);
-          const col = { done: '#10B981', partial: '#F59E0B', missed: '#EF4444', todo: '#00F0FF' }[key?.state] ?? '#1F2937';
-          return <div key={w.week} title={`Sett. ${w.week}: ${STATE[key?.state]?.label ?? ''}`} className={`h-2 flex-1 rounded-sm ${w.weekState === 'current' ? 'ring-1 ring-cyan' : ''}`} style={{ background: col }} />;
+          const st = weekState(w);
+          const col = { done: '#10B981', partial: '#F59E0B', missed: '#EF4444', todo: '#00F0FF', vacation: '#A78BFA' }[st] ?? '#1F2937';
+          return <div key={w.week} title={`Sett. ${w.week}: ${st === 'vacation' ? 'vacanza' : STATE[st]?.label ?? ''}`} className={`h-2 flex-1 rounded-sm ${w.weekState === 'current' ? 'ring-1 ring-cyan' : ''}`} style={{ background: col }} />;
         })}
       </div>
     </Card>
@@ -181,6 +195,7 @@ function ThisWeek({ a }) {
         </div>
       )}
       <div className="space-y-3">
+        {w.sessions.length === 0 && <VacationNote w={w} />}
         {w.sessions.map((s) => <Session key={s.id} s={s} week={w} />)}
       </div>
       {p.early.length > 0 && (
@@ -197,7 +212,7 @@ function ThisWeek({ a }) {
       )}
       {adv && (
         <div className={`mt-3 rounded-md border-l-2 ${TONE[advTone].border} bg-void/60 px-3 py-2 text-xs text-gray-300`}>
-          <b className={TONE[advTone].text}>Seconda uscita: {{ do: 'consigliata', skip: 'meglio saltarla', later: 'dopo la chiave', optional: 'a sensazione' }[adv.verdict]}</b> · {adv.text}
+          <b className={TONE[advTone].text}>Facoltativa: {{ do: 'consigliata', skip: 'meglio saltarla', later: 'dopo le obbligatorie', optional: 'a sensazione' }[adv.verdict]}</b> · {adv.text}
         </div>
       )}
       <div className="mt-3 text-[11px] text-gray-500">
@@ -312,7 +327,7 @@ function FullPlan({ a }) {
   const [open, setOpen] = useState(() => ({ [a.plan.weekNo]: true }));
   const phases = [...new Set(a.plan.weeks.map((w) => w.phase))];
   return (
-    <Card title="Piano completo" subtitle="22 settimane · stato di ogni sessione" icon={BookOpen} info="planFull" className="lg:col-span-2">
+    <Card title="Piano completo" subtitle="22 settimane · 2 obbligatorie + 1 facoltativa · stato di ogni sessione" icon={BookOpen} info="planFull" className="lg:col-span-2">
       <div className="space-y-4">
         {phases.map((ph) => {
           const weeks = a.plan.weeks.filter((w) => w.phase === ph);
@@ -327,12 +342,12 @@ function FullPlan({ a }) {
                       <span className="num w-24 shrink-0 text-[11px] text-gray-500">{fmtDay(w.start)}–{fmtDay(w.end)}</span>
                       <span className="min-w-0 flex-1 truncate text-xs text-gray-300">
                         {w.tag && <span className="mr-1.5 rounded bg-violet/15 px-1 text-[9px] font-semibold text-violet">{w.tag}</span>}
-                        {w.sessions.map((s) => s.title).join(' + ')}
+                        {w.sessions.length ? w.sessions.map((s) => `${s.title}${s.optional ? ' (facolt.)' : ''}`).join(' + ') : 'niente corsa'}
                       </span>
                       <span className="flex gap-1">{w.sessions.map((s) => <span key={s.id} title={STATE[s.state].label} className={`text-xs ${STATE[s.state].cls.split(' ')[0]}`}>{STATE[s.state].icon}</span>)}</span>
                       <ChevronDown size={14} className={`shrink-0 text-gray-500 transition ${open[w.week] ? 'rotate-180' : ''}`} />
                     </button>
-                    {open[w.week] && <div className="space-y-2 px-3 pb-3">{w.sessions.map((s) => <Session key={s.id} s={s} week={w} />)}</div>}
+                    {open[w.week] && <div className="space-y-2 px-3 pb-3">{w.sessions.length === 0 && <VacationNote w={w} />}{w.sessions.map((s) => <Session key={s.id} s={s} week={w} />)}</div>}
                   </div>
                 ))}
               </div>

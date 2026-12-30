@@ -331,15 +331,16 @@ export function matchPlan(activities, today) {
       if (g.newGoal && g.newGoal !== goal) history.push({ week: w.week, from: goal, to: g.newGoal, why: `controllo ${g.when}` });
       if (g.newGoal) goal = g.newGoal;
     });
-    // two key sessions missed in a row: one level down
-    const key = sessions.find((x) => !x.optional);
-    if (weekState === 'past' && key && !key.recoverable) {
-      missedRow = key.state === 'missed' ? missedRow + 1 : 0;
-      if (missedRow === 2) {
-        const down = stepGoal(goal, -1);
-        if (down !== goal) history.push({ week: w.week, from: goal, to: down, why: '2 uscite chiave saltate di fila' });
-        goal = down;
-        missedRow = 0;
+    // two mandatory sessions missed in a row (across weeks; holiday weeks have none): one level down
+    if (weekState === 'past') {
+      for (const key of sessions.filter((x) => !x.optional && !x.recoverable)) {
+        missedRow = key.state === 'missed' ? missedRow + 1 : 0;
+        if (missedRow === 2) {
+          const down = stepGoal(goal, -1);
+          if (down !== goal) history.push({ week: w.week, from: goal, to: down, why: '2 uscite obbligatorie saltate di fila' });
+          goal = down;
+          missedRow = 0;
+        }
       }
     }
   }
@@ -354,9 +355,9 @@ export function matchPlan(activities, today) {
 // --------------------------------------------------------------------- checkpoints
 const GATE_DEFS = [
   { runId: 'w7r1', kind: 'hr', blockKm: 6, lastKm: 2 }, // week 7 (14-20 Dec): before the holidays
-  { runId: 'w13r1', kind: 'time10k' },
-  { runId: 'w15r2', kind: 'hr', blockKm: 10, lastKm: 3 },
-  { runId: 'w18r2', kind: 'hr', blockKm: 12, lastKm: 3 },
+  { runId: 'w11r2', kind: 'hr', blockKm: 6, lastKm: 2 }, // week 11 (11-17 Jan): before the holiday in Mexico
+  { runId: 'w17r2', kind: 'time10k' }, // week 17 (22-28 Feb): after the return
+  { runId: 'w19r2', kind: 'hr', blockKm: 10, lastKm: 3 },
 ];
 /**
  * Checkpoint rule: HR of the last km of the block, run at the goal pace. The neutral band is 7 bpm wide because an
@@ -438,16 +439,16 @@ export function planStatus(a) {
 
   // second (optional) session of the week
   const optional = current.sessions.find((s) => s.optional);
-  const keySession = current.sessions.find((s) => !s.optional);
+  const pending = current.sessions.filter((s) => !s.optional && s.state !== 'done' && s.state !== 'partial');
   let optionalAdvice = null;
   if (optional && current.weekState === 'current' && optional.state !== 'done') {
     const r = a.readiness.score ?? 80;
     const tsb = a.pmc.latest?.tsb ?? 0;
     const acwr = a.pmc.latest?.acwr ?? 1;
-    if (a.illness?.current?.active) optionalAdvice = { verdict: 'skip', text: 'Saltala: ci sono segnali di malessere in corso. Proteggi la chiave della settimana.' };
+    if (a.illness?.current?.active) optionalAdvice = { verdict: 'skip', text: 'Saltala: ci sono segnali di malessere in corso. Proteggi le uscite obbligatorie.' };
     else if (r < 65 || tsb < -20 || acwr > 1.3 || rhrAlarm) optionalAdvice = { verdict: 'skip', text: `Saltala questa settimana (readiness ${r}, TSB ${round(tsb, 1)}, ACWR ${round(acwr, 2)}): il piano regge senza.` };
-    else if (keySession && keySession.state !== 'done' && keySession.state !== 'partial') optionalAdvice = { verdict: 'later', text: `Prima la chiave (${keySession.title}); la qualità facoltativa solo se dopo il lungo hai 48 h di recupero e readiness ≥ 75.` };
-    else if (goal !== 'A' || r >= 78) optionalAdvice = { verdict: 'do', text: goal !== 'A' ? `Consigliata: l’obiettivo attuale è ${goal} e questa seduta di soglia è il modo più efficiente per risalire.` : `Consigliata: readiness ${r} e carico sotto controllo, è una settimana da sfruttare.` };
+    else if (pending.length) optionalAdvice = { verdict: 'later', text: `Prima le obbligatorie (${pending.map((s) => s.title).join(' e ')}); la facoltativa dopo, solo se hai recuperato (readiness ≥ 70).` };
+    else if (r >= 70) optionalAdvice = { verdict: 'do', text: `Consigliata: readiness ${r} e carico sotto controllo. Chilometri facili in più sono il modo più sicuro per migliorare.` };
     else optionalAdvice = { verdict: 'optional', text: `A sensazione: readiness ${r}. Falla solo se le gambe sono fresche, altrimenti non perdi nulla.` };
   }
 

@@ -142,7 +142,8 @@ export function workoutFor(session, week) {
       }
     } else {
       // "13 km facili e costanti.", "10 km facili. Alla fine 4 allunghi da 20 s … camminando 40 s"
-      steps = [{ type: 'easy', end: 'distance', value: Math.round(totalKm * 1000), hr: easyHr(session) }];
+      const easyKm = session.desc.match(/^(\d+(?:,\d+)?)\s*km\b/);
+      steps = [{ type: 'easy', end: 'distance', value: Math.round((easyKm ? num(easyKm[1]) : totalKm) * 1000), hr: easyHr(session) }];
       const st = session.desc.match(/(\d+)\s*allunghi da (\d+)\s*s.*?(\d+)\s*s/);
       if (st) steps.push(strides(Number(st[1]), Number(st[2]), Number(st[3])));
     }

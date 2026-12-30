@@ -81,9 +81,9 @@ export const INFO = {
     read: 'RPE medio ≥ 8,5 per settimane = carico neuromuscolare alto, tienine conto prima dei lunghi.',
   },
   planOverview: {
-    what: 'Il tuo piano mezza maratona: 22 settimane, 1 uscita chiave a settimana più una facoltativa a settimane alterne. Obiettivi A 1:50, B 1:54, C 1:59: si parte dalla C e si sale ai controlli.',
-    how: 'Ogni corsa Garmin dal 2 novembre è abbinata automaticamente alla sessione più simile: distanza (60%, correre di più pesa meno che correre di meno) e tipo (40%: lungo, qualità, facile; per la qualità conta anche la classificazione Garmin dell’allenamento). Prima la settimana della corsa; nei primi 3 giorni può recuperare la chiave saltata della settimana prima; se non serve a nessuna delle due, può contare in anticipo per una sessione della settimana dopo, purché sia dello stesso tipo. Punteggio ≥ 0,75 con ≥ 85% della distanza = fatta, altrimenti parziale.',
-    read: 'Aderenza = chiavi fatte (parziali al 50%) / chiavi in calendario. L’obiettivo sale o scende di un livello a ogni controllo (il test 10 km lo fissa direttamente) e scende di uno se salti 2 chiavi di fila. I ritmi delle sessioni seguono sempre l’obiettivo attuale.',
+    what: 'Il tuo piano mezza maratona: 22 settimane, 2 uscite obbligatorie a settimana (qualità e lungo) più una facoltativa facile, meno importante. Dal 19 gennaio al 7 febbraio (settimane 12–14) vacanza: niente corsa. Obiettivi A 1:50, B 1:54, C 1:59: si parte dalla C e si sale ai controlli.',
+    how: 'Ogni corsa Garmin dal 2 novembre è abbinata automaticamente alla sessione più simile: distanza (60%, correre di più pesa meno che correre di meno) e tipo (40%: lungo, qualità, facile; per la qualità conta anche la classificazione Garmin dell’allenamento). Prima la settimana della corsa; nei primi 3 giorni può recuperare un’obbligatoria saltata della settimana prima; se non serve a nessuna delle due, può contare in anticipo per una sessione della settimana dopo, purché sia dello stesso tipo. Punteggio ≥ 0,75 con ≥ 85% della distanza = fatta, altrimenti parziale.',
+    read: 'Aderenza = obbligatorie fatte (parziali al 50%) / obbligatorie in calendario. L’obiettivo sale o scende di un livello a ogni controllo (il test 10 km lo fissa direttamente) e scende di uno se salti 2 obbligatorie di fila. I ritmi delle sessioni seguono sempre l’obiettivo attuale.',
   },
   planWeek: {
     what: 'Le sessioni di questa settimana e cosa fare con la seconda uscita.',
@@ -91,8 +91,8 @@ export const INFO = {
     read: '✓ verde = rispettato, ambra = da correggere. Se la chiave non è ancora fatta, viene prima di tutto.',
   },
   planGates: {
-    what: 'I 4 controlli del piano (settimane 7, 13, 15, 18) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
-    how: 'Settimane 7, 15, 18: il blocco si corre al ritmo dell’obiettivo attuale e dai lap si legge la FC media degli ultimi 2-3 km: ≤ 173 → sali di un livello, 174–180 → resti, ≥ 181 → scendi. La fascia neutra di 7 bpm esiste perché la FC ottica al polso sbaglia di qualche battito: un battito non deve cambiare il piano. Lo sforzo percepito non conta, perché è un numero che inserisci tu. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 13: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
+    what: 'I 4 controlli del piano (settimane 7, 11, 17, 19) che fanno salire o scendere l’obiettivo tra C (1:59), B (1:54) e A (1:50).',
+    how: 'Settimane 7, 11, 19: il blocco si corre al ritmo dell’obiettivo attuale e dai lap si legge la FC media degli ultimi 2-3 km: ≤ 173 → sali di un livello, 174–180 → resti, ≥ 181 → scendi. La fascia neutra di 7 bpm esiste perché la FC ottica al polso sbaglia di qualche battito: un battito non deve cambiare il piano. Lo sforzo percepito non conta, perché è un numero che inserisci tu. Se il blocco è più lento del ritmo obiettivo non si sale. Il passo del blocco è corretto per dislivello e temperatura (come nell’efficienza aerobica) e la FC viene ridotta di 1 bpm per °C sopra i 20 °C, così una salita o una giornata calda non ti penalizzano. Settimana 17: il test usa i 10 km consecutivi più veloci (≤ 49:30 → A, ≤ 51:30 → B, oltre → C).',
     read: 'Se ti fermi o cammini durante un controllo, scegli direttamente C.',
   },
   planZones: {
@@ -108,8 +108,8 @@ export const INFO = {
   planRules: { what: 'Le regole del piano originale.', how: 'Applicate automaticamente dall’AI Plan Coach ai tuoi dati.', read: '' },
   planFull: {
     what: 'Tutte le 22 settimane con stato di ogni sessione.',
-    how: '✓ fatta · ◐ parziale · ✗ chiave saltata · – facoltativa saltata · ● in corso. Clicca una settimana per i dettagli.',
-    read: 'Se salti una chiave, ripeti la settimana. Se ne salti due di fila, rivedi l’obiettivo.',
+    how: '✓ fatta · ◐ parziale · ✗ obbligatoria saltata · – facoltativa saltata · ● in corso. Clicca una settimana per i dettagli.',
+    read: 'Se salti un’obbligatoria, recuperala nei primi giorni della settimana dopo. Se ne salti due di fila, l’obiettivo scende.',
   },
   illnessNow: {
     what: 'Radar sintomi: se il tuo corpo mostra oggi segnali compatibili con un malessere.',
@@ -316,8 +316,8 @@ const ITEMS = {
   ],
   planOverview: [
     ['Settimana', 'Settimana corrente del piano di 22', '—'],
-    ['Obiettivo attuale', 'C = 1:59 (partenza), B = 1:54, A = 1:50: sale o scende ai controlli', 'A entro la settimana 18'],
-    ['Aderenza chiavi', 'Uscite chiave fatte (parziali al 50%)', '≥ 85%'],
+    ['Obiettivo attuale', 'C = 1:59 (partenza), B = 1:54, A = 1:50: sale o scende ai controlli', 'A entro la settimana 19'],
+    ['Aderenza obbligatorie', 'Uscite obbligatorie fatte (parziali al 50%)', '≥ 85%'],
     ['Barra settimane', 'Verde fatta, ambra parziale, rossa saltata, azzurra in corso', 'tutta verde'],
   ],
   planWeek: [

@@ -222,11 +222,14 @@ export function generateDemo(scenario = 'balanced', totalDays = 200) {
     let load = 0;
     if (daysAgo > 0 && !(r() < 0.07) && sick < 0.6) {
       for (const w of plan[dow]) {
-        // from the plan start, Sunday = key session of the plan, Thursday = optional quality (if any)
+        // from the plan start, Sunday = the plan's long run (or its only mandatory session), Thursday = the other
+        // mandatory session, or the optional one
         let planned = null;
         let kind = w;
-        if (planWeek && dow === 6) planned = planWeek.runs.find((x) => !x.optional);
-        if (planWeek && dow === 3 && w === 'intervals') planned = planWeek.runs.find((x) => x.optional) ?? null;
+        const mandatory = planWeek?.runs.filter((x) => !x.optional) ?? [];
+        const sunday = mandatory.find((x) => x.type === 'Long Run') ?? mandatory[0];
+        if (planWeek && dow === 6) planned = sunday;
+        if (planWeek && dow === 3 && w === 'intervals') planned = mandatory.find((x) => x !== sunday) ?? planWeek.runs.find((x) => x.optional) ?? null;
         if (planned) kind = PLAN_KIND[planned.type];
         const ctx = { r, date, p, scenario, progress, volume, id: id++, planned };
         if (w.startsWith('strength:')) {

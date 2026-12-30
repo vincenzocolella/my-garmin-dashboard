@@ -74,16 +74,17 @@ describe('goals A 1:50 · B 1:54 · C 1:59 and goal-dependent paces', () => {
     const { goal, gates, weeks } = matchPlan([...keysDone, gateRun(335, 170)], '2026-12-22');
     expect(gates[0].newGoal).toBe('B');
     expect(goal).toBe('B');
-    expect(weeks.find((w) => w.week === 10).sessions[0].desc).toContain('5:24/km'); // {RP+2} at B
+    expect(weeks.find((w) => w.week === 10).sessions.find((s) => s.id === 'w10r2').desc).toContain('5:24/km'); // {RP+2} at B
   });
   it('a hard checkpoint never goes below C, a slow block cannot promote', () => {
     expect(matchPlan([...keysDone, gateRun(335, 181)], '2026-12-22').goal).toBe('C');
     expect(matchPlan([...keysDone, gateRun(350, 165)], '2026-12-22').goal).toBe('C');
   });
   it('the 10 km test sets the goal directly', () => {
-    const test = run('2027-01-30', 13, { laps: laps(2, Array.from({ length: 10 }, () => [295, 182]), 1), duration: 13 * 330 });
-    const { goal, gates } = matchPlan([...keysDone, gateRun(335, 170), test], '2027-02-01');
-    expect(gates[1].grade).toBe('A');
+    // week 17 (22-28 Feb), after the holiday
+    const test = run('2027-02-27', 13, { laps: laps(2, Array.from({ length: 10 }, () => [295, 182]), 1), duration: 13 * 330, hard: true });
+    const { goal, gates } = matchPlan([...keysDone, gateRun(335, 170), test], '2027-03-01');
+    expect(gates.find((g) => g.runId === 'w17r2').grade).toBe('A');
     expect(goal).toBe('A');
   });
   it('two key sessions missed in a row → one level down', () => {
@@ -215,5 +216,44 @@ describe('structured Garmin workouts are recognised from their laps', () => {
     const { weeks } = matchPlan([...keys, auto], '2026-12-26');
     expect(session(weeks, 'w8r1').match?.run.id).toBe(1);
     expect(session(weeks, 'w9r1').match).toBeNull();
+  });
+});
+
+describe('two mandatory sessions a week, one optional, holiday 19 Jan – 7 Feb', () => {
+  const longs = [['2026-11-08', 6], ['2026-11-15', 12], ['2026-11-22', 13], ['2026-11-29', 14], ['2026-12-06', 10], ['2026-12-13', 15], ['2026-12-19', 12], ['2026-12-23', 17], ['2026-12-28', 16]]
+    .map(([d, km], i) => ({ id: 1000 + i, kind: 'run', date: d, start: `${d} 09:00:00`, distance: km * 1000, duration: km * 420, hard: false }));
+  const week = (weeks, n) => weeks.find((w) => w.week === n);
+
+  it('from week 10: two mandatory sessions and one optional easy run, weeks 12-14 without runs', () => {
+    const { weeks } = matchPlan([], '2027-01-04');
+    for (const n of [10, 11, 15, 16, 17, 18, 19, 20, 21, 22]) {
+      expect(week(weeks, n).sessions.filter((s) => !s.optional), `week ${n}`).toHaveLength(2);
+      expect(week(weeks, n).sessions.filter((s) => s.optional), `week ${n}`).toHaveLength(1);
+    }
+    for (const n of [12, 13, 14]) expect(week(weeks, n).sessions).toHaveLength(0);
+    expect(week(weeks, 12).start).toBe('2027-01-18');
+    expect(week(weeks, 15).start).toBe('2027-02-08');
+  });
+  it('the holiday does not count as missed sessions and does not lower the goal', () => {
+    const w10 = [{ id: 1, date: '2027-01-06', km: 10, hard: true }, { id: 2, date: '2027-01-10', km: 18 }, { id: 3, date: '2027-01-13', km: 8, hard: true }, { id: 4, date: '2027-01-17', km: 16 }]
+      .map(({ id, date, km, hard }) => ({ id, kind: 'run', date, start: `${date} 09:00:00`, distance: km * 1000, duration: km * 400, hard: Boolean(hard) }));
+    const { weeks, history } = matchPlan([...longs, ...w10], '2027-02-08');
+    expect(week(weeks, 10).sessions.filter((s) => !s.optional).every((s) => s.state === 'done')).toBe(true);
+    expect(week(weeks, 11).sessions.filter((s) => !s.optional).every((s) => s.state === 'done')).toBe(true);
+    expect(history.filter((h) => /saltate/.test(h.why))).toHaveLength(0);
+  });
+  it('a run in Mexico is an extra run, not a plan session', () => {
+    const beach = { id: 9, kind: 'run', date: '2027-01-27', start: '2027-01-27 08:00:00', distance: 6000, duration: 2400, hard: false };
+    const { weeks } = matchPlan([...longs, beach], '2027-01-28');
+    expect(week(weeks, 13).extra).toHaveLength(1);
+  });
+  it('the optional run is not needed: both mandatory sessions done = week done, no missed session', () => {
+    const tempo = { id: 5, kind: 'run', date: '2027-01-06', start: '2027-01-06 18:00:00', distance: 10000, duration: 3900, hard: true };
+    const long = { id: 6, kind: 'run', date: '2027-01-10', start: '2027-01-10 09:00:00', distance: 18000, duration: 18 * 420, hard: false };
+    const { weeks } = matchPlan([...longs, tempo, long], '2027-01-11');
+    const w = week(weeks, 10);
+    expect(w.sessions.find((s) => s.id === 'w10r1').match.run.id).toBe(5);
+    expect(w.sessions.find((s) => s.id === 'w10r2').match.run.id).toBe(6);
+    expect(w.sessions.find((s) => s.optional).state).toBe('skipped');
   });
 });

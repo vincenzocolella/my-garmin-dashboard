@@ -82,3 +82,19 @@ describe('AI answer cache key', () => {
     expect(dataFingerprint(computeAnalytics({ ...ds, activities: [...ds.activities, extra] }, { rangeDays: 30 }))).not.toBe(dataFingerprint(a1));
   });
 });
+
+describe('longevity trend', () => {
+  it('one point a week over the whole history, independent of the selected range', () => {
+    const a = run('balanced', 7);
+    const t = a.longevity.trend;
+    expect(t.length).toBeGreaterThan(20); // 200 demo days, first point after 30 days
+    expect(t.at(-1).date).toBe(a.today);
+    t.slice(1).forEach((p, i) => expect((new Date(p.date) - new Date(t[i].date)) / 86400000).toBe(7));
+    t.forEach((p) => expect(p.score).toBeGreaterThanOrEqual(0));
+    expect(run('balanced', 90).longevity.trend).toEqual(t);
+  });
+  it('the last point is the index on the last 30 days', () => {
+    const a = run('balanced', 30);
+    expect(a.longevity.trend.at(-1).score).toBe(a.longevity.score);
+  });
+});

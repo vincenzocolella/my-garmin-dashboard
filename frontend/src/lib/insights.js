@@ -258,10 +258,11 @@ export function nextSession(a) {
   if (since(lastLeg) <= 1) return { title: `Easy run 45’ (${easy}) oppure forza upper body`, why: `leg day ${since(lastLeg) === 0 ? 'oggi' : 'ieri'}: niente qualità per 48 h`, kind: 'easy' };
   // while the half-marathon plan runs, the next session is the plan's, not a generic one
   if (a.plan && a.today >= PLAN_START && a.today <= RACE_DATE) {
-    const key = a.plan.current.sessions.find((x) => !x.optional);
+    if (!a.plan.current.sessions.length) return { title: 'Vacanza: niente corsa', why: a.plan.current.note ?? `settimana ${a.plan.weekNo} senza corse in programma`, plain: 'cammina, nuota, muoviti: si riparte con calma al rientro', kind: 'rest' };
+    const key = a.plan.current.sessions.find((x) => !x.optional && x.state === 'todo');
     const opt = a.plan.current.sessions.find((x) => x.optional);
-    if (key?.state === 'todo') return { title: `${key.title} · ${key.targetKm} km (${key.pace ?? ''}, FC ${key.hr ?? '—'})`, why: `uscita chiave della settimana ${a.plan.weekNo}, idealmente ${a.plan.habits.longDayName}`, kind: 'plan' };
-    if (opt?.state === 'todo' && a.plan.optionalAdvice?.verdict === 'do') return { title: `${opt.title} · ${opt.targetKm} km (${opt.pace ?? ''})`, why: 'seconda uscita consigliata questa settimana', kind: 'plan' };
+    if (key) return { title: `${key.title} · ${key.targetKm} km (${key.pace ?? ''}, FC ${key.hr ?? '—'})`, why: `uscita obbligatoria della settimana ${a.plan.weekNo}${key.type === 'Long Run' ? `, idealmente ${a.plan.habits.longDayName}` : ''}`, kind: 'plan' };
+    if (opt?.state === 'todo' && a.plan.optionalAdvice?.verdict === 'do') return { title: `${opt.title} · ${opt.targetKm} km (${opt.pace ?? ''})`, why: 'uscita facoltativa consigliata questa settimana', kind: 'plan' };
     return { title: 'Riposo, oppure corsa libera facile ≤ 45’ in Z2', why: `le sessioni del piano della settimana ${a.plan.weekNo} sono coperte`, kind: 'easy' };
   }
   if (since(lastHard) >= 3 && r >= 75)
@@ -334,8 +335,8 @@ export function judgeText(a, persona) {
   else lines.push('• Nessun segnale fuori posto: sonno, recupero e carico raccontano la stessa storia.');
   if (planOn) {
     const p = a.plan;
-    const key = p.current.sessions.find((s) => !s.optional);
-    lines.push(`• Piano mezza: ${(p.adherence ?? 100) < 65 ? 'troppe uscite chiave saltate per un obiettivo ambizioso, la regolarità vale più di qualsiasi ritmo' : 'stai seguendo il piano con regolarità'}${key?.state === 'done' ? ', e la chiave di questa settimana è già fatta' : ''}. Obiettivo attuale ${p.goal}.`);
+    const keys = p.current.sessions.filter((s) => !s.optional);
+    lines.push(`• Piano mezza: ${(p.adherence ?? 100) < 65 ? 'troppe uscite obbligatorie saltate per un obiettivo ambizioso, la regolarità vale più di qualsiasi ritmo' : 'stai seguendo il piano con regolarità'}${keys.length && keys.every((s) => s.state === 'done') ? ', e le obbligatorie di questa settimana sono già fatte' : ''}. Obiettivo attuale ${p.goal}.`);
   }
 
   lines.push('', 'COSA FUNZIONA');
@@ -502,28 +503,29 @@ export function illnessText(a, persona) {
 function planLines(a) {
   const p = a.plan;
   const w = p.current;
-  const key = w.sessions.find((s) => !s.optional);
+  const keys = w.sessions.filter((s) => !s.optional);
   const opt = w.sessions.find((s) => s.optional);
   const prevWeek = p.weeks.find((x) => x.week === w.week - 1);
-  const prevKey = prevWeek?.sessions.find((s) => !s.optional);
+  const prevKeys = prevWeek?.sessions.filter((s) => !s.optional) ?? [];
   const lines = [];
   lines.push(`PIANO MEZZA · SETTIMANA ${w.week}/${p.totalWeeks} · ${w.phaseTitle}${w.tag ? ` · ${w.tag}` : ''} · obiettivo ${p.goal} (${p.goalPace}/km sul Garmin)`);
-  if (key) {
-    lines.push(`• Chiave: ${key.title} (${key.targetKm} km, ${key.pace ?? ''}, FC ${key.hr ?? '—'}) → ${key.state === 'done' ? 'FATTA ✓' : key.state === 'partial' ? 'fatta in parte' : `da fare, idealmente ${p.habits.longDayName}`}.`);
+  if (!w.sessions.length) lines.push(`• ${w.note ?? 'Nessuna corsa in programma questa settimana.'}`);
+  keys.forEach((key) => {
+    lines.push(`• Obbligatoria: ${key.title} (${key.targetKm} km, ${key.pace ?? ''}, FC ${key.hr ?? '—'}) → ${key.state === 'done' ? 'FATTA ✓' : key.state === 'partial' ? 'fatta in parte' : `da fare${key.type === 'Long Run' ? `, idealmente ${p.habits.longDayName}` : ''}`}.`);
     (key.compliance?.notes ?? []).forEach((n) => lines.push(`  ${n.tone === 'good' ? '✓' : '•'} ${n.text}`));
-  }
-  if (opt) lines.push(`• Facoltativa: ${opt.title}. ${p.optionalAdvice?.text ?? (opt.state === 'done' ? 'Fatta ✓' : '')}`);
-  if (prevKey) lines.push(`• Settimana scorsa: ${prevKey.title} → ${prevKey.recoverable ? `saltata, ma recuperabile fino a ${prevKey.recoverUntil.slice(8)}/${prevKey.recoverUntil.slice(5, 7)}: una corsa simile in questi giorni conta per lei` : { done: 'fatta ✓', partial: 'fatta in parte', missed: 'saltata ✗' }[prevKey.state] ?? prevKey.state}${prevKey.match?.late ? ' (recuperata in ritardo)' : ''}.${prevKey.compliance?.notes?.filter((n) => n.tone === 'warn').map((n) => ` ${n.text}.`).join('') ?? ''}`);
+  });
+  if (opt) lines.push(`• Facoltativa (meno importante): ${opt.title}. ${p.optionalAdvice?.text ?? (opt.state === 'done' ? 'Fatta ✓' : '')}`);
+  prevKeys.forEach((prevKey) => lines.push(`• Settimana scorsa: ${prevKey.title} → ${prevKey.recoverable ? `saltata, ma recuperabile fino a ${prevKey.recoverUntil.slice(8)}/${prevKey.recoverUntil.slice(5, 7)}: una corsa simile in questi giorni conta per lei` : { done: 'fatta ✓', partial: 'fatta in parte', missed: 'saltata ✗' }[prevKey.state] ?? prevKey.state}${prevKey.match?.late ? ' (recuperata in ritardo)' : ''}.${prevKey.compliance?.notes?.filter((n) => n.tone === 'warn').map((n) => ` ${n.text}.`).join('') ?? ''}`));
   lines.push('', 'REGOLE DEL PIANO APPLICATE AI TUOI DATI');
-  if (p.consecutiveMissed >= 2) lines.push(`• ${p.consecutiveMissed} uscite chiave saltate di fila: l’obiettivo scende a ${p.goal}. Ripeti la settimana prima di andare avanti.`);
-  else if (p.consecutiveMissed === 1) lines.push('• Hai saltato l’ultima uscita chiave: ripeti quella settimana invece di saltare avanti.');
+  if (p.consecutiveMissed >= 2) lines.push(`• ${p.consecutiveMissed} uscite obbligatorie saltate di fila: l’obiettivo scende a ${p.goal}. Ripeti la settimana prima di andare avanti.`);
+  else if (p.consecutiveMissed === 1) lines.push('• Hai saltato l’ultima uscita obbligatoria: recuperala invece di saltare avanti.');
   if (p.early?.length) lines.push(`• Già fatta in anticipo per la settimana ${p.early[0].week}: ${p.early.map((s) => s.title).join(', ')}.`);
-  if (p.recovery?.recoverable) lines.push(`• Prima la chiave da recuperare (${p.recovery.title}, ${p.recovery.targetKm} km), poi quella di questa settimana: tienile ad almeno 3 giorni di distanza.`);
-  if (a.illness.current.active) lines.push('• Segnali di malessere in corso: rimanda la chiave di 2-3 giorni, il piano assorbe lo spostamento.');
+  if (p.recovery?.recoverable) lines.push(`• Prima l’uscita da recuperare (${p.recovery.title}, ${p.recovery.targetKm} km), poi quelle di questa settimana: tienile ad almeno 2 giorni di distanza.`);
+  if (a.illness.current.active) lines.push('• Segnali di malessere in corso: rimanda le obbligatorie di 2-3 giorni, il piano assorbe lo spostamento.');
   if (p.rhrAlarm) lines.push('• FC a riposo +5 bpm per 3 giorni: alleggerisci questa settimana (regola del piano).');
   if (p.habits.legClash.length) lines.push(`• I tuoi leg day di ${p.habits.legClash.join(' e ')} cadono nelle 48 h prima del lungo di ${p.habits.longDayName}: spostali a lunedì-mercoledì.`);
   else lines.push('• Pesi: nessun leg day nelle 48 h prima del lungo. Perfetto.');
-  if (p.gelsActive && key?.targetKm >= 14) lines.push('• Gel ai minuti 30, 60 e 90, stesso prodotto della gara.');
+  if (p.gelsActive && keys.some((k) => k.targetKm >= 14)) lines.push('• Gel ai minuti 30, 60 e 90, stesso prodotto della gara.');
   const next = p.gates.find((g) => !g.grade && (g.week ?? 99) >= w.week);
   if (next) lines.push(`• Prossimo controllo: settimana ${next.week} (${next.when}). ${next.kind === 'abs' ? `A se ${next.a}, B se ${next.b}` : `Sali di obiettivo se ${next.a}, resti se ${next.b}`}.`);
   (p.goalHistory ?? []).slice(-2).forEach((h) => lines.push(`• Settimana ${h.week}: obiettivo da ${h.from} a ${h.to} (${h.why}).`));
@@ -535,10 +537,11 @@ function planLines(a) {
 export function extraCardInsights(a) {
   const p = a.plan;
   const il = a.illness;
-  const key = p.current.sessions.find((s) => !s.optional);
+  const keys = p.current.sessions.filter((s) => !s.optional);
+  const label = { done: 'fatta ✓', partial: 'fatta in parte' };
   return {
-    planOverview: { text: `Settimana ${p.weekNo}/${p.totalWeeks} · obiettivo ${p.goal} a ${p.goalPace}/km · aderenza chiavi ${fmt(p.adherence)}% (${p.keyDone} fatte, ${p.keyMissed} saltate).`, tone: p.consecutiveMissed >= 2 ? 'bad' : p.consecutiveMissed ? 'warn' : 'good' },
-    planWeek: key ? { text: `${key.title}: ${key.state === 'done' ? 'fatta ✓' : key.state === 'partial' ? 'fatta in parte' : 'da fare'}. ${p.optionalAdvice ? p.optionalAdvice.text : ''}`, tone: key.state === 'done' ? 'good' : 'info' } : { text: 'Nessuna uscita in programma.', tone: 'info' },
+    planOverview: { text: `Settimana ${p.weekNo}/${p.totalWeeks} · obiettivo ${p.goal} a ${p.goalPace}/km · aderenza obbligatorie ${fmt(p.adherence)}% (${p.keyDone} fatte, ${p.keyMissed} saltate).`, tone: p.consecutiveMissed >= 2 ? 'bad' : p.consecutiveMissed ? 'warn' : 'good' },
+    planWeek: keys.length ? { text: `${keys.map((k) => `${k.title}: ${label[k.state] ?? 'da fare'}`).join(' · ')}. ${p.optionalAdvice ? p.optionalAdvice.text : ''}`, tone: keys.every((k) => k.state === 'done') ? 'good' : 'info' } : { text: p.current.note ?? 'Nessuna uscita in programma.', tone: 'info' },
     planGates: (() => {
       const g = [...p.gates].reverse().find((x) => x.grade);
       return g ? { text: `Ultimo controllo (sett. ${g.week}): ${g.grade}. ${g.detail}.`, tone: g.grade === 'A' ? 'good' : g.grade === 'B' ? 'warn' : 'bad' } : { text: 'Nessun controllo ancora eseguito: il primo è in settimana 7 (14–20 dicembre).', tone: 'info' };

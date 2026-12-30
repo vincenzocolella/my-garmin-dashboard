@@ -263,6 +263,7 @@ export function computeAnalytics(dataset, { rangeDays: rangeIn = 30, settings = 
   // ---- longevity: long-term habits and fitness against population evidence (not against yourself)
   const vo2Current = dataset.profile?.vo2max ?? [...acts].reverse().find((a) => isNum(a.vo2max))?.vo2max ?? null;
   const longevity = longevityIndex({ rows, acts, today, rangeDays, need, vo2: vo2Current, settings, profile: dataset.profile });
+  longevity.trend = longevityTrend({ rows, acts, today, need, settings, profile: dataset.profile, vo2Now: vo2Current });
 
   // ---- HRV / RHR matrix: daily values, 7-day rolling HRV and its normal band (baseline ± 0.5 SD)
   const hrvRhr = rows
@@ -640,6 +641,25 @@ function buildIntraday(intraday, dayRow) {
 
 
 // --------------------------------------------------------------------- longevity
+/**
+ * The longevity index over time: one point a week over all cached history, each on the 30 days before it and with the
+ * VO2max Garmin reported by then, so its evolution is not tied to the selected range.
+ */
+export function longevityTrend({ rows, acts, today, need, settings, profile, vo2Now }) {
+  const first = rows.find((r) => isNum(r.rhr) || isNum(r.steps))?.date;
+  if (!first) return [];
+  const start = addDays(first, 30);
+  const vo2Acts = acts.filter((x) => isNum(x.vo2max)).sort((x, y) => (x.date < y.date ? -1 : 1));
+  const points = [];
+  for (let t = today; t >= start; t = addDays(t, -7)) {
+    const known = vo2Acts.filter((x) => x.date <= t).at(-1)?.vo2max;
+    const vo2 = known ?? (t === today ? vo2Now : null);
+    const L = longevityIndex({ rows, acts, today: t, rangeDays: 30, need, vo2, settings, profile });
+    if (isNum(L.score)) points.push({ date: t, score: L.score, coverage: L.coverage, ...Object.fromEntries(L.parts.map((p) => [p.key, p.score])) });
+  }
+  return points.reverse();
+}
+
 /**
  * Long-term health index: each marker is scored 0-100 against population evidence (0 = high-risk band,
  * 100 = lowest-risk band) and weighted by how strongly it predicts all-cause mortality in the literature.
